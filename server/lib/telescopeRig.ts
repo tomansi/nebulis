@@ -2,12 +2,12 @@
  * What a telescope shoots with, for planning how many hours a target needs
  * (`src/lib/integrationSuggestion.ts`).
  *
- * Only a custom rig (`other` / `asiair`) carries saved settings: nothing about
- * its camera or filters can be known. A smart telescope (SeeStar, Dwarf) is a
- * colour camera with fixed hardware, so it has no row; the names of the filters
- * it really used are read back from its own frames instead of being written
- * down here, which keeps this file free of per-model hardware claims that would
- * have to be checked against spec sheets.
+ * A custom rig (`other` / `asiair`) carries saved settings: nothing about its
+ * camera or filters can be known. A SeeStar has no row; the names of the
+ * filters it really used are read back from its own frames instead. A DWARF's
+ * row holds only `filters`: the external filters its owner mounts in front,
+ * offered when sending it a shooting schedule (dwarfSchedule/service.ts).
+ * The integration suggestion reads a rig only for custom kinds.
  */
 import db from './db.js';
 import { getFilterAliasMap, normalizeFilterName } from './library/integration.js';

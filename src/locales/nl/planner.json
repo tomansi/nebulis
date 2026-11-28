@@ -51,7 +51,9 @@
       "unset": "Niet ingesteld",
       "broadband": "Breedband",
       "narrowband": "Smalband"
-    }
+    },
+    "blockTelescope": "Telescoop",
+    "blockTelescopeUnset": "Niet toegewezen"
   },
   "nightHero": {
     "collapse": "Koptekst inklappen",
@@ -224,7 +226,12 @@
     "wishlistTitle": "Bekijk en beheer alles op je verlanglijst",
     "run": "Uitvoeren",
     "runTitle": "Het plan van deze nacht op een telescoop uitvoeren",
-    "nothingToRun": "Nog niets gepland om uit te voeren"
+    "nothingToRun": "Nog niets gepland om uit te voeren",
+    "sendToTelescope": "Planning naar {{name}} sturen",
+    "sendToTelescopeAny": "Planning naar een telescoop sturen",
+    "sendToTelescopeTitle": "De aan {{name}} toegewezen blokken van deze nacht als opnameschema sturen",
+    "sendToTelescopeAnyTitle": "De blokken van deze nacht als opnameschema naar hun telescoop sturen",
+    "noScheduleBlocks": "Geen blok van deze nacht is toegewezen aan een telescoop die opnameschema’s aanneemt (DWARF)"
   },
   "wishlistPanel": {
     "title": "Verlanglijst",
@@ -542,5 +549,74 @@
       "stop": "Stoppen"
     },
     "timeRange": "{{start}} tot {{end}}"
+  },
+  "dwarfExport": {
+    "title": "Planning naar een telescoop sturen",
+    "subtitle": "Nacht van {{night}}: {{name}} neemt deze blokken zelfstandig op.",
+    "close": "Sluiten",
+    "loading": "Telescopen laden…",
+    "noTelescopes": "Geen enkele telescoop neemt opnameschema’s aan. Alleen DWARF-telescopen (DWARF II, DWARF 3 en DWARF mini) kunnen de planning ontvangen.",
+    "telescope": "Telescoop",
+    "noHost": "Dit profiel heeft geen IP-adres.",
+    "filter": "Filter",
+    "exposure": "Belichting",
+    "gain": "Gain",
+    "frames_one": "{{count}} opname",
+    "frames_other": "{{count}} opnamen",
+    "sentAt": "Verstuurd om {{time}}",
+    "changedSinceSent": "Gewijzigd sinds het versturen",
+    "untested": "Versturen naar een {{model}} is nog niet getest. Controleer in de DWARFLAB-app of het schema aankomt zoals verwacht.",
+    "noBlocksHere": "Geen blok van deze nacht is aan {{name}} toegewezen.",
+    "unassigned_one": "{{count}} blok heeft geen telescoop en wordt niet verstuurd:",
+    "unassigned_other": "{{count}} blokken hebben geen telescoop en worden niet verstuurd:",
+    "assignHere_one": "Aan {{name}} toewijzen",
+    "assignHere_other": "Aan {{name}} toewijzen",
+    "otherTelescopes_one": "{{count}} blok van deze nacht hoort bij een andere telescoop en wordt niet verstuurd.",
+    "otherTelescopes_other": "{{count}} blokken van deze nacht horen bij andere telescopen en worden niet verstuurd.",
+    "closeAppHint": "Sluit de DWARFLAB-app voor het versturen: {{name}} neemt opdrachten van één client tegelijk aan. Klok, tijdzone en locatie worden ingesteld vanuit de actieve waarneemlocatie.",
+    "send": "Versturen",
+    "replace": "Dat schema vervangen",
+    "sent_one": "Verstuurd: {{name}} neemt {{count}} blok zelfstandig op.",
+    "sent_other": "Verstuurd: {{name}} neemt {{count}} blokken zelfstandig op.",
+    "conflictReplace": "{{name}} heeft op dat tijdstip al een ander schema ({{ids}}). Vervangen?",
+    "conflictNoReplace": "{{name}} heeft op dat tijdstip al een ander schema ({{ids}}) dat niet vervangen kan worden. Verwijder het in de DWARFLAB-app of verplaats de blokken.",
+    "fixErrors": "Los voor het versturen de fouten hierboven op.",
+    "deviceCodeUnknown": "{{name}} heeft het schema geweigerd (code {{code}}).",
+    "deviceCode": {
+      "-16300": "{{name}} accepteerde de apparaat-id voor dit model niet.",
+      "-16301": "{{name}} weigerde de tijden. Controleer of de klok klopt.",
+      "-16302": "{{name}} heeft op dat tijdstip al een ander schema.",
+      "-16305": "{{name}} kon het schema niet opslaan. Probeer het opnieuw.",
+      "-16306": "Dat schema is met een wachtwoord beveiligd.",
+      "-16307": "{{name}} voert dit schema op dit moment uit.",
+      "-16308": "Het eerste blok begint te ver in de toekomst voor {{name}}.",
+      "-16309": "{{name}} is bezet. Sluit de DWARFLAB-app en probeer het opnieuw.",
+      "-11501": "{{name}} is met een andere taak bezig. Sluit de DWARFLAB-app en probeer het opnieuw."
+    },
+    "issue": {
+      "no-blocks": "Er zijn geen blokken om te versturen.",
+      "site-no-coords": "De actieve waarneemlocatie heeft geen coördinaten.",
+      "missing-exposure": "Kies een belichting.",
+      "invalid-exposure": "Belichting van {{value}} s bestaat niet op {{name}}. Beschikbaar: {{allowed}} s.",
+      "missing-gain": "Vul een gain in.",
+      "invalid-gain": "Gain {{value}} is ongeldig: {{min}} tot {{max}} in stappen van {{step}}.",
+      "unknown-filter": "Filter \"{{value}}\" bestaat niet op {{name}}. Gebruik {{allowed}}.",
+      "too-short": "Het blok duurt na afronden op hele minuten korter dan een minuut.",
+      "overlap": "Overlapt met {{otherName}}: {{name}} kan geen twee blokken tegelijk opnemen.",
+      "in-past": "Het blok is al afgelopen.",
+      "invalid-frame-count": "Het aantal opnamen moet 1 of meer zijn.",
+      "no-telescope": "Aan dit blok is geen telescoop toegewezen.",
+      "other-telescope": "Dit blok is aan een andere telescoop toegewezen.",
+      "filter-guessed": "Geen filter ingesteld: {{filter}} wordt gebruikt.",
+      "trimmed": "Afgerond op hele minuten, zoals {{name}} vereist.",
+      "skipped": "Gemarkeerd als overgeslagen: wordt niet verstuurd.",
+      "low-altitude": "Zakt tijdens het blok naar {{minAlt}}°, onder het minimum van de locatie ({{siteMinAlt}}°).",
+      "mosaic-ignored": "Het mozaïek wordt nog niet verstuurd: {{name}} neemt één veld op.",
+      "far-ahead": "Begint over {{days}} dagen: {{name}} kan een schema zo ver vooruit weigeren.",
+      "already-started": "Het blok is al begonnen: {{name}} neemt de rest op."
+    },
+    "externalNone": "Externe filters die je monteert, voeg je toe op de pagina van de telescoop, onder Telescopen.",
+    "externalHint": "Met een extern filter neemt {{name}} op door het ingebouwde {{base}}-filter.",
+    "externalHintNoBase": "Externe filters staan bij de ingebouwde."
   }
 }

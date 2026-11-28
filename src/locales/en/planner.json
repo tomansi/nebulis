@@ -51,7 +51,9 @@
       "unset": "Not set",
       "broadband": "Broadband",
       "narrowband": "Narrowband"
-    }
+    },
+    "blockTelescope": "Telescope",
+    "blockTelescopeUnset": "Not assigned"
   },
   "nightHero": {
     "collapse": "Collapse header",
@@ -224,7 +226,12 @@
     "wishlistTitle": "See and manage everything on your wishlist",
     "run": "Run",
     "runTitle": "Run this night's plan on a telescope",
-    "nothingToRun": "Nothing scheduled to run yet"
+    "nothingToRun": "Nothing scheduled to run yet",
+    "sendToTelescope": "Send the plan to {{name}}",
+    "sendToTelescopeAny": "Send the plan to a telescope",
+    "sendToTelescopeTitle": "Send tonight's blocks assigned to {{name}} as a shooting schedule",
+    "sendToTelescopeAnyTitle": "Send tonight's blocks to their telescope as a shooting schedule",
+    "noScheduleBlocks": "No block tonight is assigned to a telescope that takes shooting schedules (DWARF)"
   },
   "wishlistPanel": {
     "title": "Wishlist",
@@ -542,5 +549,74 @@
       "stop": "Stop"
     },
     "timeRange": "{{start}} to {{end}}"
+  },
+  "dwarfExport": {
+    "title": "Send the plan to a telescope",
+    "subtitle": "Night of {{night}}: {{name}} will shoot these blocks on its own.",
+    "close": "Close",
+    "loading": "Loading telescopes…",
+    "noTelescopes": "No telescope here takes a shooting schedule. Only DWARF telescopes (DWARF II, DWARF 3 and DWARF mini) can receive the plan.",
+    "telescope": "Telescope",
+    "noHost": "This profile has no IP address.",
+    "filter": "Filter",
+    "exposure": "Exposure",
+    "gain": "Gain",
+    "frames_one": "{{count}} frame",
+    "frames_other": "{{count}} frames",
+    "sentAt": "Sent at {{time}}",
+    "changedSinceSent": "Changed since it was sent",
+    "untested": "Sending to a {{model}} has not been tested yet. Check in the DWARFLAB app that the schedule arrives as planned.",
+    "noBlocksHere": "No block tonight is assigned to {{name}}.",
+    "unassigned_one": "{{count}} block has no telescope and is not sent:",
+    "unassigned_other": "{{count}} blocks have no telescope and are not sent:",
+    "assignHere_one": "Assign it to {{name}}",
+    "assignHere_other": "Assign them to {{name}}",
+    "otherTelescopes_one": "{{count}} block tonight belongs to another telescope and is not sent.",
+    "otherTelescopes_other": "{{count}} blocks tonight belong to other telescopes and are not sent.",
+    "closeAppHint": "Close the DWARFLAB app before sending: {{name}} takes orders from one client at a time. Its clock, time zone and location are set from the active observing site.",
+    "send": "Send",
+    "replace": "Replace that schedule",
+    "sent_one": "Sent: {{name}} will shoot {{count}} block on its own.",
+    "sent_other": "Sent: {{name}} will shoot {{count}} blocks on its own.",
+    "conflictReplace": "{{name}} already has another schedule at that time ({{ids}}). Replace it?",
+    "conflictNoReplace": "{{name}} already has another schedule at that time ({{ids}}) and it cannot be replaced. Delete it in the DWARFLAB app or move the blocks.",
+    "fixErrors": "Fix the errors above before sending.",
+    "deviceCodeUnknown": "{{name}} refused the schedule (code {{code}}).",
+    "deviceCode": {
+      "-16300": "{{name}} did not accept the device id for this model.",
+      "-16301": "{{name}} refused the times. Check that its clock is right.",
+      "-16302": "{{name}} already has another schedule at that time.",
+      "-16305": "{{name}} could not save the schedule. Try again.",
+      "-16306": "That schedule is locked with a password.",
+      "-16307": "{{name}} is shooting this schedule right now.",
+      "-16308": "The first block starts too far ahead for {{name}}.",
+      "-16309": "{{name}} is busy. Close the DWARFLAB app and try again.",
+      "-11501": "{{name}} is busy with another task. Close the DWARFLAB app and try again."
+    },
+    "issue": {
+      "no-blocks": "There are no blocks to send.",
+      "site-no-coords": "The active observing site has no coordinates.",
+      "missing-exposure": "Choose an exposure.",
+      "invalid-exposure": "Exposure {{value}} s is not available on {{name}}. Available: {{allowed}} s.",
+      "missing-gain": "Enter a gain.",
+      "invalid-gain": "Gain {{value}} is not valid: {{min}} to {{max}} in steps of {{step}}.",
+      "unknown-filter": "Filter \"{{value}}\" does not exist on {{name}}. Use {{allowed}}.",
+      "too-short": "The block is shorter than one minute once rounded to whole minutes.",
+      "overlap": "Overlaps {{otherName}}: {{name}} cannot shoot two blocks at once.",
+      "in-past": "The block has already ended.",
+      "invalid-frame-count": "The frame count must be 1 or more.",
+      "no-telescope": "No telescope assigned to this block.",
+      "other-telescope": "This block is assigned to another telescope.",
+      "filter-guessed": "No filter set: {{filter}} will be used.",
+      "trimmed": "Rounded to whole minutes, as {{name}} requires.",
+      "skipped": "Marked as skipped: not sent.",
+      "low-altitude": "Drops to {{minAlt}}° during the block, under the site minimum of {{siteMinAlt}}°.",
+      "mosaic-ignored": "The mosaic is not sent yet: {{name}} will shoot a single field.",
+      "far-ahead": "Starts in {{days}} days: {{name}} may refuse a schedule that far ahead.",
+      "already-started": "The block has already started: {{name}} will shoot what is left."
+    },
+    "externalNone": "External filters you mount can be added on the telescope's page, under Telescopes.",
+    "externalHint": "With an external filter, {{name}} shoots through its built-in {{base}} filter.",
+    "externalHintNoBase": "External filters are listed with the built-in ones."
   }
 }

@@ -51,7 +51,9 @@
       "unset": "Non défini",
       "broadband": "Large bande",
       "narrowband": "Bande étroite"
-    }
+    },
+    "blockTelescope": "Télescope",
+    "blockTelescopeUnset": "Non attribué"
   },
   "nightHero": {
     "collapse": "Réduire l'en-tête",
@@ -224,7 +226,12 @@
     "wishlistTitle": "Voir et gérer tout ce qui figure sur votre liste de souhaits",
     "run": "Lancer",
     "runTitle": "Lancer le plan de cette nuit sur un télescope",
-    "nothingToRun": "Rien de planifié à lancer pour l'instant"
+    "nothingToRun": "Rien de planifié à lancer pour l'instant",
+    "sendToTelescope": "Envoyer la planification à {{name}}",
+    "sendToTelescopeAny": "Envoyer la planification à un télescope",
+    "sendToTelescopeTitle": "Envoyer les blocs de la nuit attribués à {{name}} comme prise de vue programmée",
+    "sendToTelescopeAnyTitle": "Envoyer les blocs de la nuit à leur télescope comme prise de vue programmée",
+    "noScheduleBlocks": "Aucun bloc de cette nuit n'est attribué à un télescope qui accepte la prise de vue programmée (DWARF)"
   },
   "wishlistPanel": {
     "title": "Liste de souhaits",
@@ -542,5 +549,74 @@
       "stop": "Arrêter"
     },
     "timeRange": "{{start}} à {{end}}"
+  },
+  "dwarfExport": {
+    "title": "Envoyer la planification à un télescope",
+    "subtitle": "Nuit du {{night}} : {{name}} réalisera ces blocs en autonomie.",
+    "close": "Fermer",
+    "loading": "Chargement des télescopes…",
+    "noTelescopes": "Aucun télescope n'accepte la prise de vue programmée. Seuls les télescopes DWARF (DWARF II, DWARF 3 et DWARF mini) peuvent recevoir la planification.",
+    "telescope": "Télescope",
+    "noHost": "Ce profil n'a pas d'adresse IP.",
+    "filter": "Filtre",
+    "exposure": "Exposition",
+    "gain": "Gain",
+    "frames_one": "{{count}} pose",
+    "frames_other": "{{count}} poses",
+    "sentAt": "Envoyé à {{time}}",
+    "changedSinceSent": "Modifié depuis l'envoi",
+    "untested": "L'envoi vers un {{model}} n'a pas encore été testé. Vérifiez dans l'app DWARFLAB que la programmation arrive comme prévu.",
+    "noBlocksHere": "Aucun bloc de cette nuit n'est attribué à {{name}}.",
+    "unassigned_one": "{{count}} bloc n'a pas de télescope et n'est pas envoyé :",
+    "unassigned_other": "{{count}} blocs n'ont pas de télescope et ne sont pas envoyés :",
+    "assignHere_one": "L'attribuer à {{name}}",
+    "assignHere_other": "Les attribuer à {{name}}",
+    "otherTelescopes_one": "{{count}} bloc de cette nuit appartient à un autre télescope et n'est pas envoyé.",
+    "otherTelescopes_other": "{{count}} blocs de cette nuit appartiennent à d’autres télescopes et ne sont pas envoyés.",
+    "closeAppHint": "Fermez l'app DWARFLAB avant d'envoyer : {{name}} n'accepte les ordres que d'un client à la fois. Son horloge, son fuseau horaire et sa position sont réglés d'après le site d'observation actif.",
+    "send": "Envoyer",
+    "replace": "Remplacer cette programmation",
+    "sent_one": "Envoyé : {{name}} réalisera {{count}} bloc en autonomie.",
+    "sent_other": "Envoyé : {{name}} réalisera {{count}} blocs en autonomie.",
+    "conflictReplace": "{{name}} a déjà une autre programmation à cette heure ({{ids}}). La remplacer ?",
+    "conflictNoReplace": "{{name}} a déjà une autre programmation à cette heure ({{ids}}) qui ne peut pas être remplacée. Supprimez-la dans l'app DWARFLAB ou déplacez les blocs.",
+    "fixErrors": "Corrigez les erreurs ci-dessus avant d'envoyer.",
+    "deviceCodeUnknown": "{{name}} a refusé la programmation (code {{code}}).",
+    "deviceCode": {
+      "-16300": "{{name}} n'a pas accepté l'identifiant d'appareil de ce modèle.",
+      "-16301": "{{name}} a refusé les horaires. Vérifiez que son horloge est juste.",
+      "-16302": "{{name}} a déjà une autre programmation à cette heure.",
+      "-16305": "{{name}} n'a pas pu enregistrer la programmation. Réessayez.",
+      "-16306": "Cette programmation est protégée par un mot de passe.",
+      "-16307": "{{name}} exécute cette programmation en ce moment.",
+      "-16308": "Le premier bloc commence trop loin dans le temps pour {{name}}.",
+      "-16309": "{{name}} est occupé. Fermez l'app DWARFLAB et réessayez.",
+      "-11501": "{{name}} est occupé par une autre tâche. Fermez l'app DWARFLAB et réessayez."
+    },
+    "issue": {
+      "no-blocks": "Il n'y a aucun bloc à envoyer.",
+      "site-no-coords": "Le site d'observation actif n'a pas de coordonnées.",
+      "missing-exposure": "Choisissez une exposition.",
+      "invalid-exposure": "L'exposition de {{value}} s n'existe pas sur {{name}}. Disponibles : {{allowed}} s.",
+      "missing-gain": "Indiquez un gain.",
+      "invalid-gain": "Le gain {{value}} n'est pas valide : de {{min}} à {{max}} par pas de {{step}}.",
+      "unknown-filter": "Le filtre « {{value}} » n'existe pas sur {{name}}. Utilisez {{allowed}}.",
+      "too-short": "Le bloc dure moins d'une minute une fois arrondi aux minutes entières.",
+      "overlap": "Chevauche {{otherName}} : {{name}} ne peut pas réaliser deux blocs à la fois.",
+      "in-past": "Le bloc est déjà terminé.",
+      "invalid-frame-count": "Le nombre de poses doit être de 1 ou plus.",
+      "no-telescope": "Aucun télescope n'est attribué à ce bloc.",
+      "other-telescope": "Ce bloc est attribué à un autre télescope.",
+      "filter-guessed": "Aucun filtre indiqué : {{filter}} sera utilisé.",
+      "trimmed": "Arrondi aux minutes entières, comme l'exige {{name}}.",
+      "skipped": "Marqué comme ignoré : n'est pas envoyé.",
+      "low-altitude": "Descend à {{minAlt}}° pendant le bloc, sous le minimum du site ({{siteMinAlt}}°).",
+      "mosaic-ignored": "La mosaïque n'est pas encore envoyée : {{name}} réalisera un seul champ.",
+      "far-ahead": "Commence dans {{days}} jours : {{name}} peut refuser une programmation aussi lointaine.",
+      "already-started": "Le bloc a déjà commencé : {{name}} réalisera ce qui reste."
+    },
+    "externalNone": "Les filtres externes que vous montez s'ajoutent dans la fiche du télescope, dans Télescopes.",
+    "externalHint": "Avec un filtre externe, {{name}} utilise son filtre interne {{base}}.",
+    "externalHintNoBase": "Les filtres externes apparaissent avec les filtres internes."
   }
 }

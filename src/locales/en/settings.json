@@ -990,7 +990,10 @@
     "photoChange": "Change photo",
     "photoRemove": "Remove",
     "photoUploading": "Uploading…",
-    "photoAlt": "Photo of {{name}}"
+    "photoAlt": "Photo of {{name}}",
+    "rigExternalTitle": "External filters",
+    "rigExternalFilters": "External filters you mount",
+    "rigExternalHelp": "Filters you put in front of this telescope, besides its built-in ones. They can be chosen per block when sending it the plan. Separate the names with commas."
   },
   "subtitle": {
     "general": "Appearance and units.",

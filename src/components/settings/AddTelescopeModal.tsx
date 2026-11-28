@@ -1071,6 +1071,16 @@ export function AddTelescopeModal({
               been saved: the add flow leaves it out and the editor appears on
               the next Edit. */}
           {!wizard && existing && <TelescopePhotoEditor profile={existing} isDark={isDark} />}
+          {!wizard && isDwarfKind && existing && (
+            <RigSettingsEditor
+              externalOnly
+              profile={existing}
+              isDark={isDark}
+              inputClass={inputClass}
+              labelClass={labelClass}
+              helperClass={helperClass}
+            />
+          )}
           {!wizard && showOptics && existing && (
             <RigSettingsEditor
               profile={existing}
@@ -1296,14 +1306,17 @@ function splitFilterNames(text: string): string[] {
 /**
  * What a custom rig shoots with: the camera's sensor and the filters owned. It
  * only feeds the suggested integration goals, so the plan names filters that
- * exist. SeeStar and Dwarf never get this section, because they are colour
- * cameras whose filter names are learned from their own frames. Own Save,
- * like the optical configurations beside it, because both attach to a saved
- * profile.
+ * exist. SeeStar never gets this section, because it is a colour camera whose
+ * filter names are learned from its own frames. A DWARF gets it as
+ * `externalOnly`: just the external filters its owner mounts in front, offered
+ * when sending it a shooting schedule (no camera choice, and not read by the
+ * integration suggestion). Own Save, like the optical configurations beside
+ * it, because both attach to a saved profile.
  */
 function RigSettingsEditor({
-  profile, isDark, inputClass, labelClass, helperClass,
+  profile, isDark, inputClass, labelClass, helperClass, externalOnly = false,
 }: {
+  externalOnly?: boolean;
   profile: TelescopeProfile;
   isDark: boolean;
   inputClass: string;
@@ -1347,12 +1360,12 @@ function RigSettingsEditor({
       <div className="flex items-center gap-2">
         <Camera className="w-4 h-4 text-sky-500" />
         <span className={`text-sm font-medium ${isDark ? 'text-slate-200' : 'text-slate-700'}`}>
-          {t('addTelescopeModal.rigTitle')} <span className="opacity-60 font-normal">{t('addTelescopeModal.optional')}</span>
+          {t(externalOnly ? 'addTelescopeModal.rigExternalTitle' : 'addTelescopeModal.rigTitle')} <span className="opacity-60 font-normal">{t('addTelescopeModal.optional')}</span>
         </span>
       </div>
-      <p className={helperClass}>{t('addTelescopeModal.rigHelp')}</p>
+      <p className={helperClass}>{t(externalOnly ? 'addTelescopeModal.rigExternalHelp' : 'addTelescopeModal.rigHelp')}</p>
 
-      <div>
+      {!externalOnly && <div>
         <span className={labelClass}>{t('addTelescopeModal.rigSensor')}</span>
         <div className="flex flex-wrap gap-1.5 mt-1" role="group" aria-label={t('addTelescopeModal.rigSensor')}>
           {sensorOptions.map(o => (
@@ -1371,10 +1384,10 @@ function RigSettingsEditor({
             </button>
           ))}
         </div>
-      </div>
+      </div>}
 
       <div>
-        <label className={labelClass} htmlFor={`rig-filters-${profile.id}`}>{t('addTelescopeModal.rigFilters')}</label>
+        <label className={labelClass} htmlFor={`rig-filters-${profile.id}`}>{t(externalOnly ? 'addTelescopeModal.rigExternalFilters' : 'addTelescopeModal.rigFilters')}</label>
         <input
           id={`rig-filters-${profile.id}`}
           type="text"
@@ -1403,7 +1416,7 @@ function RigSettingsEditor({
 
       {error && <p className={`text-xs ${isDark ? 'text-red-400' : 'text-red-600'}`}>{error}</p>}
       <div className="flex items-center justify-end gap-2">
-        {!dirty && !mutation.isPending && saved.sensorType !== null && (
+        {!dirty && !mutation.isPending && (externalOnly ? saved.filters.length > 0 : saved.sensorType !== null) && (
           <span className={`inline-flex items-center gap-1 text-xs ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>
             <Check className="w-3.5 h-3.5" />
             {t('addTelescopeModal.rigSaved')}

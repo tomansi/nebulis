@@ -27,6 +27,15 @@ export interface PlannedSession {
   /** Plan vs actual, computed by the server from the library on read
    *  (server/lib/planOutcome.ts). Null when it could not be computed. */
   outcome?: PlanOutcome | null;
+  /** Capture settings for sending the block to a telescope. Absent on older servers. */
+  telescopeId?: string | null;
+  exposureSec?: number | null;
+  gain?: number | null;
+  frameCount?: number | null;
+  /** The DWARF shooting schedule the block was last sent in, and when. */
+  dwarfScheduleId?: string | null;
+  dwarfExportedAt?: string | null;
+  dwarfExportHash?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -50,6 +59,7 @@ export interface PlannedSessionCreate {
   notes?: string;
   filterBand?: FilterBand | null;
   filter?: string | null;
+  telescopeId?: string | null;
 }
 
 interface PlannedSessionPatch {
@@ -61,6 +71,10 @@ interface PlannedSessionPatch {
   filter?: string | null;
   framingSetup?: string;
   skipped?: boolean;
+  telescopeId?: string | null;
+  exposureSec?: number | null;
+  gain?: number | null;
+  frameCount?: number | null;
 }
 
 export const listPlannedSessions = (range?: { from: string; to: string }) => {
@@ -90,6 +104,112 @@ export interface PlanNightSummary {
   frames: number;
   status: PlanOutcomeStatus;
 }
+
+// ─── DWARF on-device shooting schedule ──────────────────────────────────────
+// Mirrors server/lib/dwarfSchedule/ (service.ts, build.ts).
+
+export interface DwarfTelescope {
+  id: string;
+  name: string;
+  kind: string;
+  modelLabel: string;
+  host: string | null;
+  exposures: number[];
+  gainMin: number;
+  gainMax: number;
+  gainStep: number;
+  /** Every gain the model accepts. */
+  gains: number[];
+  /** Built-in filters; empty for a model with none. */
+  filters: string[];
+  /** The owner's external filters for this telescope. */
+  externalFilters: string[];
+  /** The built-in filter used behind an external one, or null. */
+  externalBase: string | null;
+  /** False for a model no schedule has been sent to yet. */
+  fieldTested: boolean;
+}
+
+export type DwarfIssueCode =
+  | 'no-blocks' | 'site-no-coords' | 'missing-exposure' | 'invalid-exposure' | 'missing-gain'
+  | 'invalid-gain' | 'unknown-filter' | 'too-short' | 'overlap' | 'in-past' | 'invalid-frame-count'
+  | 'no-telescope' | 'other-telescope'
+  | 'filter-guessed' | 'trimmed' | 'skipped' | 'low-altitude' | 'mosaic-ignored' | 'far-ahead' | 'already-started';
+
+export interface DwarfIssue {
+  code: DwarfIssueCode;
+  blockId?: number;
+  objectName?: string;
+  data?: Record<string, unknown>;
+}
+
+export interface DwarfTask {
+  blockId: number;
+  objectName: string;
+  startSec: number;
+  endSec: number;
+  exposure: { sec: number; index: number; name: string };
+  gain: number;
+  count: number;
+  filter: { index: number; name: string; label: string } | null;
+  externalFilter: string | null;
+  hash: string;
+}
+
+export interface DwarfPreview {
+  scheduleId: string;
+  scheduleName: string;
+  startSec: number | null;
+  endSec: number | null;
+  tasks: DwarfTask[];
+  errors: DwarfIssue[];
+  warnings: DwarfIssue[];
+  telescope: DwarfTelescope;
+  siteName: string;
+}
+
+export type DwarfExportResult =
+  | { status: 'invalid'; preview: DwarfPreview }
+  | { status: 'conflict'; preview: DwarfPreview; conflictScheduleIds: string[]; canReplace: boolean }
+  | { status: 'sent'; preview: DwarfPreview; scheduleId: string; deviceId: number; replaced: string[] }
+  | { status: 'refused'; preview: DwarfPreview; deviceCode: number };
+
+export interface DwarfExportBody {
+  night: string;
+  telescopeId: string;
+  sessionIds: number[];
+  focusMode?: 0 | 1;
+  replace?: boolean;
+}
+
+export interface DwarfDeviceSchedule {
+  scheduleId: string;
+  name: string;
+  state: number;
+  result: number;
+  startTime: string;
+  endTime: string;
+  locked: boolean;
+  fromNebulis: boolean;
+  tasks: Array<{ name: string; startTime: string | null; endTime: string | null; state: number }>;
+}
+
+export const listDwarfTelescopes = () => fetchJSON<DwarfTelescope[]>('/planned-sessions/dwarf-telescopes');
+
+export const previewDwarfExport = (body: DwarfExportBody) =>
+  fetchJSON<DwarfPreview>('/planned-sessions/dwarf-export/preview', { method: 'POST', body: JSON.stringify(body) });
+
+export const sendDwarfExport = (body: DwarfExportBody) =>
+  fetchJSON<DwarfExportResult>('/planned-sessions/dwarf-export', { method: 'POST', body: JSON.stringify(body) });
+
+export const listDwarfDeviceSchedules = (telescopeId: string) =>
+  fetchJSON<DwarfDeviceSchedule[]>(`/planned-sessions/dwarf-schedules?telescopeId=${encodeURIComponent(telescopeId)}`);
+
+export const deleteDwarfDeviceSchedule = (telescopeId: string, scheduleId: string) =>
+  fetchJSON<{ deleted: boolean }>(
+    `/planned-sessions/dwarf-schedules/${encodeURIComponent(scheduleId)}?telescopeId=${encodeURIComponent(telescopeId)}`,
+    { method: 'DELETE' },
+  );
 
 /** Per-night plan summaries for observing nights in [from, to] (YYYY-MM-DD). */
 export const listPlanNights = (from: string, to: string) =>

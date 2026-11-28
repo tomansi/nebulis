@@ -35,7 +35,8 @@ import { getPlannerTargets, getForecastForSite, getBlockVerdicts, type ForecastH
 import { getSites, getActiveSite, setActiveSite, type ObservingSite } from '../lib/api/sites';
 import { windowPrefsOf } from '../lib/imagingWindow';
 import { SitePicker } from '../components/SitePicker';
-import { listPlannedSessions, createPlannedSession, updatePlannedSession, deletePlannedSession, type PlannedSession, type PlannedSessionCreate } from '../lib/api/plannedSessions';
+import { listPlannedSessions, createPlannedSession, updatePlannedSession, deletePlannedSession, listDwarfTelescopes, type PlannedSession, type PlannedSessionCreate } from '../lib/api/plannedSessions';
+import { listTelescopes } from '../lib/api/telescopes';
 import { getCatalogObjectInfo } from '../lib/api/catalog';
 import { getSettings } from '../lib/api/settings';
 import { getCatalogThumbnailUrl, getCatalogFullImageUrl } from '../lib/catalogImage';
@@ -109,6 +110,8 @@ import { useIntegrationProgress } from '../hooks/useIntegrationProgress';
 import { FilterSuggestionPanel } from '../components/planner/FilterSuggestionPanel';
 import { AutoPlanModal } from '../components/planner/AutoPlanModal';
 import { PlanShareModal } from '../components/planner/PlanShareModal';
+import { DwarfExportModal } from '../components/planner/DwarfExportModal';
+import { useAuth } from '../contexts/AuthContext';
 import { TourAnchor } from '../components/tour/TourAnchor';
 import type { PlanBlock } from '../lib/planTypes';
 import { formatObjectName } from '../lib/utils';
@@ -451,7 +454,7 @@ export function PlannerPage() {
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['planned-sessions'] }),
   });
   const updateMut = useMutation({
-    mutationFn: (vars: { id: number; patch: { startTime?: string; endTime?: string; framingSetup?: string; filterBand?: FilterBand | null; filter?: string | null } }) =>
+    mutationFn: (vars: { id: number; patch: { startTime?: string; endTime?: string; framingSetup?: string; filterBand?: FilterBand | null; filter?: string | null; telescopeId?: string | null } }) =>
       updatePlannedSession(vars.id, vars.patch),
     onMutate: async (vars) => {
       await queryClient.cancelQueries({ queryKey: ['planned-sessions'] });
@@ -519,6 +522,16 @@ export function PlannerPage() {
   const [autoPlanOpen, setAutoPlanOpen] = useState(false);
   const [autoPlanRange, setAutoPlanRange] = useState<{ start: Date; end: Date; clearFirst: boolean } | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
+  const [dwarfExportOpen, setDwarfExportOpen] = useState(false);
+  const { isAdmin } = useAuth();
+  // Every telescope profile, for the block's telescope; and the ones that take
+  // an on-device shooting schedule (DWARF), for the send button.
+  const telescopesQuery = useQuery({ queryKey: ['telescopes'], queryFn: listTelescopes });
+  const blockTelescopes = useMemo(
+    () => (telescopesQuery.data ?? []).filter(p => !p.archivedAt).map(p => ({ id: p.id, name: p.name })),
+    [telescopesQuery.data],
+  );
+  const dwarfTelescopesQuery = useQuery({ queryKey: ['dwarf-telescopes'], queryFn: listDwarfTelescopes, enabled: isAdmin });
   const [wishlistOpen, setWishlistOpen] = useState(false);
   const [addingAllWishlist, setAddingAllWishlist] = useState(false);
   const [weatherOpen, setWeatherOpen] = useState(false);
@@ -537,6 +550,8 @@ export function PlannerPage() {
     framingSetup: string | null;
     filterBand?: FilterBand | null;
     filter?: string | null;
+    /** The telescope that will shoot the block. */
+    telescopeId?: string | null;
     start?: Date;
     end?: Date;
   } | null>(null);
@@ -732,6 +747,7 @@ export function PlannerPage() {
             endTime: newEnd.toISOString(),
             filterBand: s.filterBand ?? null,
             filter: s.filter ?? null,
+            telescopeId: s.telescopeId ?? null,
           });
         }),
       );
@@ -1154,6 +1170,7 @@ export function PlannerPage() {
       framingSetup: s.framingSetup,
       filterBand: s.filterBand ?? null,
       filter: s.filter ?? null,
+      telescopeId: s.telescopeId ?? null,
       start: new Date(s.startTime),
       end: new Date(s.endTime),
     });
@@ -1252,6 +1269,15 @@ export function PlannerPage() {
   );
 
   const canShareNight = sessions.length > 0 && hasWindow;
+  // The send button names the telescope the night's blocks are assigned to.
+  // Only DWARF profiles take a schedule; with none, there is no button.
+  const scheduleTelescopes = dwarfTelescopesQuery.data ?? [];
+  const nightScheduleTelescopes = scheduleTelescopes.filter(tel => sessions.some(s => s.telescopeId === tel.id));
+  const hasUnassignedBlocks = sessions.some(s => !s.telescopeId);
+  const canSendNight = canShareNight && (nightScheduleTelescopes.length > 0 || hasUnassignedBlocks);
+  const sendTarget = nightScheduleTelescopes.length === 1
+    ? nightScheduleTelescopes[0]
+    : nightScheduleTelescopes.length === 0 && scheduleTelescopes.length === 1 ? scheduleTelescopes[0] : null;
   const scheduleActions = (
     <>
       {prevNightCount > 0 && (
@@ -1276,6 +1302,24 @@ export function PlannerPage() {
       >
         <Share2 className="h-3.5 w-3.5" />
       </button>
+      {isAdmin && scheduleTelescopes.length > 0 && (
+        <button
+          type="button"
+          onClick={() => setDwarfExportOpen(true)}
+          disabled={!canSendNight}
+          aria-label={sendTarget ? t('plannerActions.sendToTelescope', { name: sendTarget.name }) : t('plannerActions.sendToTelescopeAny')}
+          title={!canShareNight
+            ? t('plannerActions.nothingToShare')
+            : !canSendNight
+              ? t('plannerActions.noScheduleBlocks')
+              : sendTarget
+                ? t('plannerActions.sendToTelescopeTitle', { name: sendTarget.name })
+                : t('plannerActions.sendToTelescopeAnyTitle')}
+          className="inline-flex h-6 w-6 items-center justify-center rounded-md text-white/60 transition hover:bg-white/10 hover:text-white disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-white/60"
+        >
+          <Telescope className="h-3.5 w-3.5" />
+        </button>
+      )}
     </>
   );
 
@@ -1505,6 +1549,15 @@ export function PlannerPage() {
         />
       )}
 
+      {dwarfExportOpen && (
+        <DwarfExportModal
+          sessions={sessions}
+          night={selectedDateKey}
+          timeZone={observerTimezone || Intl.DateTimeFormat().resolvedOptions().timeZone}
+          onClose={() => setDwarfExportOpen(false)}
+        />
+      )}
+
       {wishlistOpen && (
         <WishlistPanel
           items={wishlist.items}
@@ -1598,6 +1651,14 @@ export function PlannerPage() {
             : undefined}
           blockStart={detailsSession.start ?? null}
           blockEnd={detailsSession.end ?? null}
+          telescopes={blockTelescopes}
+          telescopeId={detailsSession.telescopeId ?? null}
+          onSetTelescope={detailsSession.sessionId != null
+            ? (telescopeId: string | null) => {
+                updateMutate({ id: detailsSession.sessionId!, patch: { telescopeId } });
+                setDetailsSession(d => (d ? { ...d, telescopeId } : d));
+              }
+            : undefined}
           filter={detailsSession.filter}
           onSetFilter={detailsSession.sessionId != null
             ? (name: string | null, band: FilterBand) => {
@@ -1728,6 +1789,12 @@ interface SessionDetailsModalProps {
   /** The scheduled block's window, for its own Moon check. */
   blockStart?: Date | null;
   blockEnd?: Date | null;
+  /** Telescope profiles a block can be assigned to. */
+  telescopes?: Array<{ id: string; name: string }>;
+  /** The telescope that will shoot the block (null = not assigned). */
+  telescopeId?: string | null;
+  /** Assigns the block to a telescope. Absent for an unscheduled target. */
+  onSetTelescope?: (telescopeId: string | null) => void;
   /** The filter picked for the block, if any. */
   filter?: string | null;
   /** Picks a filter (and its band) for the block. */
@@ -1759,6 +1826,9 @@ function SessionDetailsModal({
   onSetFilterBand,
   blockStart,
   blockEnd,
+  telescopes,
+  telescopeId,
+  onSetTelescope,
   filter,
   onSetFilter,
   onClose,
@@ -2121,6 +2191,20 @@ function SessionDetailsModal({
                     })}
                   </div>
                 </div>
+              )}
+              {onSetTelescope && (
+                <label className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>{t('plannerPage.blockTelescope')}</span>
+                  <select
+                    value={telescopeId ?? ''}
+                    onChange={e => onSetTelescope(e.target.value || null)}
+                    className={`rounded-lg border px-2 py-1 text-xs ${isDark ? 'border-slate-700 bg-slate-900 text-slate-200' : 'border-slate-200 bg-white text-slate-700'}`}
+                  >
+                    <option value="">{t('plannerPage.blockTelescopeUnset')}</option>
+                    {(telescopes ?? []).map(tel => <option key={tel.id} value={tel.id}>{tel.name}</option>)}
+                    {telescopeId && !(telescopes ?? []).some(tel => tel.id === telescopeId) && <option value={telescopeId}>{telescopeId}</option>}
+                  </select>
+                </label>
               )}
             </div>
             <div>

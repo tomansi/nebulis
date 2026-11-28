@@ -990,7 +990,10 @@
     "photoChange": "Changer la photo",
     "photoRemove": "Retirer",
     "photoUploading": "Envoi en cours…",
-    "photoAlt": "Photo de {{name}}"
+    "photoAlt": "Photo de {{name}}",
+    "rigExternalTitle": "Filtres externes",
+    "rigExternalFilters": "Filtres externes que vous montez",
+    "rigExternalHelp": "Filtres que vous placez devant ce télescope, en plus de ses filtres internes. On peut les choisir pour chaque bloc en lui envoyant la planification. Séparez les noms par des virgules."
   },
   "subtitle": {
     "general": "Apparence et unités.",

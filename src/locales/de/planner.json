@@ -51,7 +51,9 @@
       "unset": "Nicht gesetzt",
       "broadband": "Breitband",
       "narrowband": "Schmalband"
-    }
+    },
+    "blockTelescope": "Teleskop",
+    "blockTelescopeUnset": "Nicht zugewiesen"
   },
   "nightHero": {
     "collapse": "Kopfbereich einklappen",
@@ -224,7 +226,12 @@
     "wishlistTitle": "Alles auf Ihrer Wunschliste anzeigen und verwalten",
     "run": "Ausführen",
     "runTitle": "Den Plan dieser Nacht auf einem Teleskop ausführen",
-    "nothingToRun": "Noch nichts zum Ausführen geplant"
+    "nothingToRun": "Noch nichts zum Ausführen geplant",
+    "sendToTelescope": "Plan an {{name}} senden",
+    "sendToTelescopeAny": "Plan an ein Teleskop senden",
+    "sendToTelescopeTitle": "Die {{name}} zugewiesenen Blöcke dieser Nacht als Aufnahmeplan senden",
+    "sendToTelescopeAnyTitle": "Die Blöcke dieser Nacht als Aufnahmeplan an ihr Teleskop senden",
+    "noScheduleBlocks": "Kein Block dieser Nacht ist einem Teleskop mit Aufnahmeplänen (DWARF) zugewiesen"
   },
   "wishlistPanel": {
     "title": "Wunschliste",
@@ -542,5 +549,74 @@
       "stop": "Stopp"
     },
     "timeRange": "{{start}} bis {{end}}"
+  },
+  "dwarfExport": {
+    "title": "Plan an ein Teleskop senden",
+    "subtitle": "Nacht vom {{night}}: {{name}} nimmt diese Blöcke selbstständig auf.",
+    "close": "Schließen",
+    "loading": "Teleskope werden geladen…",
+    "noTelescopes": "Kein Teleskop nimmt Aufnahmepläne an. Nur DWARF-Teleskope (DWARF II, DWARF 3 und DWARF mini) können den Plan empfangen.",
+    "telescope": "Teleskop",
+    "noHost": "Dieses Profil hat keine IP-Adresse.",
+    "filter": "Filter",
+    "exposure": "Belichtung",
+    "gain": "Gain",
+    "frames_one": "{{count}} Aufnahme",
+    "frames_other": "{{count}} Aufnahmen",
+    "sentAt": "Gesendet um {{time}}",
+    "changedSinceSent": "Seit dem Senden geändert",
+    "untested": "Das Senden an ein {{model}} ist noch nicht getestet. Prüfe in der DWARFLAB-App, ob der Plan wie erwartet ankommt.",
+    "noBlocksHere": "Kein Block dieser Nacht ist {{name}} zugewiesen.",
+    "unassigned_one": "{{count}} Block hat kein Teleskop und wird nicht gesendet:",
+    "unassigned_other": "{{count}} Blöcke haben kein Teleskop und werden nicht gesendet:",
+    "assignHere_one": "{{name}} zuweisen",
+    "assignHere_other": "{{name}} zuweisen",
+    "otherTelescopes_one": "{{count}} Block dieser Nacht gehört zu einem anderen Teleskop und wird nicht gesendet.",
+    "otherTelescopes_other": "{{count}} Blöcke dieser Nacht gehören zu anderen Teleskopen und werden nicht gesendet.",
+    "closeAppHint": "Schließe die DWARFLAB-App vor dem Senden: {{name}} nimmt Befehle nur von einem Client gleichzeitig an. Uhrzeit, Zeitzone und Standort werden vom aktiven Beobachtungsort übernommen.",
+    "send": "Senden",
+    "replace": "Diesen Plan ersetzen",
+    "sent_one": "Gesendet: {{name}} nimmt {{count}} Block selbstständig auf.",
+    "sent_other": "Gesendet: {{name}} nimmt {{count}} Blöcke selbstständig auf.",
+    "conflictReplace": "{{name}} hat zu dieser Zeit bereits einen anderen Plan ({{ids}}). Ersetzen?",
+    "conflictNoReplace": "{{name}} hat zu dieser Zeit bereits einen anderen Plan ({{ids}}), der nicht ersetzt werden kann. Lösche ihn in der DWARFLAB-App oder verschiebe die Blöcke.",
+    "fixErrors": "Behebe vor dem Senden die Fehler oben.",
+    "deviceCodeUnknown": "{{name}} hat den Plan abgelehnt (Code {{code}}).",
+    "deviceCode": {
+      "-16300": "{{name}} hat die Geräte-ID für dieses Modell nicht akzeptiert.",
+      "-16301": "{{name}} hat die Zeiten abgelehnt. Prüfe, ob die Uhr stimmt.",
+      "-16302": "{{name}} hat zu dieser Zeit bereits einen anderen Plan.",
+      "-16305": "{{name}} konnte den Plan nicht speichern. Versuche es erneut.",
+      "-16306": "Dieser Plan ist mit einem Passwort geschützt.",
+      "-16307": "{{name}} führt diesen Plan gerade aus.",
+      "-16308": "Der erste Block beginnt für {{name}} zu weit in der Zukunft.",
+      "-16309": "{{name}} ist beschäftigt. Schließe die DWARFLAB-App und versuche es erneut.",
+      "-11501": "{{name}} ist mit einer anderen Aufgabe beschäftigt. Schließe die DWARFLAB-App und versuche es erneut."
+    },
+    "issue": {
+      "no-blocks": "Es gibt keine Blöcke zum Senden.",
+      "site-no-coords": "Der aktive Beobachtungsort hat keine Koordinaten.",
+      "missing-exposure": "Wähle eine Belichtung.",
+      "invalid-exposure": "Die Belichtung {{value}} s gibt es auf {{name}} nicht. Verfügbar: {{allowed}} s.",
+      "missing-gain": "Gib einen Gain ein.",
+      "invalid-gain": "Gain {{value}} ist ungültig: {{min}} bis {{max}} in Schritten von {{step}}.",
+      "unknown-filter": "Den Filter „{{value}}“ gibt es auf {{name}} nicht. Verwende {{allowed}}.",
+      "too-short": "Der Block ist nach dem Runden auf ganze Minuten kürzer als eine Minute.",
+      "overlap": "Überschneidet sich mit {{otherName}}: {{name}} kann nicht zwei Blöcke gleichzeitig aufnehmen.",
+      "in-past": "Der Block ist bereits vorbei.",
+      "invalid-frame-count": "Die Anzahl der Aufnahmen muss mindestens 1 sein.",
+      "no-telescope": "Diesem Block ist kein Teleskop zugewiesen.",
+      "other-telescope": "Dieser Block ist einem anderen Teleskop zugewiesen.",
+      "filter-guessed": "Kein Filter gewählt: {{filter}} wird verwendet.",
+      "trimmed": "Auf ganze Minuten gerundet, wie es {{name}} verlangt.",
+      "skipped": "Als übersprungen markiert: wird nicht gesendet.",
+      "low-altitude": "Sinkt während des Blocks auf {{minAlt}}°, unter das Minimum des Ortes von {{siteMinAlt}}°.",
+      "mosaic-ignored": "Das Mosaik wird noch nicht gesendet: {{name}} nimmt ein einzelnes Feld auf.",
+      "far-ahead": "Beginnt in {{days}} Tagen: {{name}} lehnt einen so weit entfernten Plan möglicherweise ab.",
+      "already-started": "Der Block hat bereits begonnen: {{name}} nimmt den Rest auf."
+    },
+    "externalNone": "Externe Filter, die du montierst, lassen sich auf der Seite des Teleskops unter Teleskope hinzufügen.",
+    "externalHint": "Mit einem externen Filter nimmt {{name}} durch seinen eingebauten {{base}}-Filter auf.",
+    "externalHintNoBase": "Externe Filter stehen bei den eingebauten."
   }
 }

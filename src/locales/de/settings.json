@@ -990,7 +990,10 @@
     "photoChange": "Foto ändern",
     "photoRemove": "Entfernen",
     "photoUploading": "Wird hochgeladen…",
-    "photoAlt": "Foto von {{name}}"
+    "photoAlt": "Foto von {{name}}",
+    "rigExternalTitle": "Externe Filter",
+    "rigExternalFilters": "Externe Filter, die du montierst",
+    "rigExternalHelp": "Filter, die du zusätzlich zu den eingebauten vor dieses Teleskop setzt. Sie lassen sich beim Senden des Plans pro Block wählen. Trenne die Namen mit Kommas."
   },
   "subtitle": {
     "general": "Erscheinungsbild und Einheiten.",
