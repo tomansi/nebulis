@@ -14,8 +14,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatHm } from '../../lib/timeFormat';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, CheckCircle2, Loader2, Send, Telescope, X, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronUp, Loader2, Send, Telescope, X, XCircle } from 'lucide-react';
 import { Modal } from '../ui/Modal';
+import { ApiRequestError } from '../../lib/api/client';
 import { useTheme } from '../../hooks/useTheme';
 import {
   listDwarfTelescopes, previewDwarfExport, sendDwarfExport, updatePlannedSession,
@@ -23,8 +24,10 @@ import {
 } from '../../lib/api/plannedSessions';
 
 interface DwarfExportModalProps {
-  /** All the night's blocks, as the timeline shows them; only those
-   *  assigned to the chosen telescope are sent. */
+  /** The planner's telescope: the one the blocks are sent to. */
+  telescopeId: string;
+  /** The night's blocks of that plan, as the timeline shows them; only those
+   *  assigned to the telescope are sent. */
   sessions: PlannedSession[];
   /** Observing night, YYYY-MM-DD. */
   night: string;
@@ -95,7 +98,7 @@ function writeLastSettings(v: { exposureSec?: number; gain?: number }): void {
   try { localStorage.setItem(LAST_SETTINGS_KEY, JSON.stringify(v)); } catch { /* private mode */ }
 }
 
-export function DwarfExportModal({ sessions, night, timeZone, onClose }: DwarfExportModalProps) {
+export function DwarfExportModal({ telescopeId, sessions, night, timeZone, onClose }: DwarfExportModalProps) {
   const { t } = useTranslation('planner');
   const { isDark } = useTheme();
   const queryClient = useQueryClient();
@@ -108,16 +111,6 @@ export function DwarfExportModal({ sessions, night, timeZone, onClose }: DwarfEx
     [sessions],
   );
 
-  // The user's pick, else the telescope with the most blocks tonight, else the first one.
-  const [chosenTelescopeId, setTelescopeId] = useState<string>('');
-  const busiest = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const b of allBlocks) {
-      if (b.telescopeId && telescopes.some(s => s.id === b.telescopeId)) counts.set(b.telescopeId, (counts.get(b.telescopeId) ?? 0) + 1);
-    }
-    return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
-  }, [allBlocks, telescopes]);
-  const telescopeId = chosenTelescopeId || busiest || telescopes[0]?.id || '';
   const telescope = telescopes.find(s => s.id === telescopeId) ?? null;
   const name = telescope?.name ?? '';
 
@@ -154,7 +147,15 @@ export function DwarfExportModal({ sessions, night, timeZone, onClose }: DwarfEx
       setResult(r);
       if (r.status === 'sent') void queryClient.invalidateQueries({ queryKey: ['planned-sessions'] });
     },
-    onError: err => setSendError(err instanceof Error ? err.message : String(err)),
+    // No connection (switched off, off the network, or the DWARFLAB app holding
+    // it) gets a plain explanation; anything else shows the server's message.
+    onError: err => setSendError(
+      err instanceof ApiRequestError && err.code === 'DWARF_OCCUPIED'
+        ? t('dwarfExport.occupied', { name })
+        : err instanceof ApiRequestError && (err.code === 'DWARF_UNREACHABLE' || err.code === 'DWARF_TIMEOUT')
+          ? t('dwarfExport.connectionError', { name })
+          : err instanceof Error ? err.message : String(err),
+    ),
   });
 
   const fmtTime = (iso: string) => formatHm(new Date(iso), timeZone);
@@ -199,6 +200,7 @@ export function DwarfExportModal({ sessions, night, timeZone, onClose }: DwarfEx
     name,
     ...(i.data ?? {}),
     allowed: Array.isArray(i.data?.allowed) ? (i.data!.allowed as unknown[]).join(', ') : undefined,
+    time: typeof i.data?.sendFrom === 'string' ? fmtTime(i.data.sendFrom) : undefined,
     defaultValue: i.code,
   });
   const issuesFor = (list: DwarfIssue[] | undefined, blockId: number) => (list ?? []).filter(i => i.blockId === blockId);
@@ -224,10 +226,13 @@ export function DwarfExportModal({ sessions, night, timeZone, onClose }: DwarfEx
       className={`flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl shadow-2xl ${isDark ? 'bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-900'}`}
     >
       <div className={`flex items-center gap-3 border-b px-5 py-4 ${border}`}>
-        <Telescope className={`h-5 w-5 ${muted}`} />
+        <span className={`inline-flex items-center ${muted}`}>
+          <Telescope className="h-5 w-5" />
+          <ChevronUp className="-ml-0.5 h-3.5 w-3.5" />
+        </span>
         <div className="min-w-0 flex-1">
           <h2 className="font-display text-lg font-semibold leading-tight">{t('dwarfExport.title')}</h2>
-          <p className={`text-xs ${muted}`}>{t('dwarfExport.subtitle', { night, name: name || '—' })}</p>
+          <p className={`text-xs ${muted}`}>{t('dwarfExport.subtitle', { night, name })}</p>
         </div>
         <button onClick={onClose} className={`rounded-lg p-2 transition ${isDark ? 'hover:bg-slate-800' : 'hover:bg-slate-200'}`} aria-label={t('dwarfExport.close')}>
           <X className="h-5 w-5" />
@@ -237,22 +242,13 @@ export function DwarfExportModal({ sessions, night, timeZone, onClose }: DwarfEx
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
         {telescopesQuery.isLoading ? (
           <p className={`text-sm ${muted}`}><Loader2 className="mr-1 inline h-4 w-4 animate-spin" />{t('dwarfExport.loading')}</p>
-        ) : telescopes.length === 0 ? (
+        ) : !telescope ? (
           <p className="text-sm">{t('dwarfExport.noTelescopes')}</p>
         ) : (
           <>
-            <div className="flex flex-wrap items-center gap-3">
-              <label className="text-sm font-medium" htmlFor="dwarf-export-telescope">{t('dwarfExport.telescope')}</label>
-              <select
-                id="dwarf-export-telescope"
-                className={field}
-                value={telescopeId}
-                onChange={e => { setTelescopeId(e.target.value); setResult(null); }}
-              >
-                {telescopes.map(s => (
-                  <option key={s.id} value={s.id}>{s.name} · {s.modelLabel}{s.host ? ` · ${s.host}` : ''}</option>
-                ))}
-              </select>
+            <div className="flex flex-wrap items-center gap-3 text-sm">
+              <span className="font-medium">{t('dwarfExport.telescope')}</span>
+              <span>{telescope.name} · {telescope.modelLabel}{telescope.host ? ` · ${telescope.host}` : ''}</span>
               {telescope && !telescope.host && <span className="text-xs text-amber-500">{t('dwarfExport.noHost')}</span>}
             </div>
             {telescope && (

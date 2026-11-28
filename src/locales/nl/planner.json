@@ -227,11 +227,10 @@
     "run": "Uitvoeren",
     "runTitle": "Het plan van deze nacht op een telescoop uitvoeren",
     "nothingToRun": "Nog niets gepland om uit te voeren",
-    "sendToTelescope": "Planning naar {{name}} sturen",
-    "sendToTelescopeAny": "Planning naar een telescoop sturen",
-    "sendToTelescopeTitle": "De aan {{name}} toegewezen blokken van deze nacht als opnameschema sturen",
-    "sendToTelescopeAnyTitle": "De blokken van deze nacht als opnameschema naar hun telescoop sturen",
-    "noScheduleBlocks": "Geen blok van deze nacht is toegewezen aan een telescoop die opnameschema’s aanneemt (DWARF)"
+    "sendToTelescope": "De blokken van deze nacht naar de gekozen telescoop sturen",
+    "sendNotSupported": "{{name}} kan de planning niet ontvangen: alleen bekende, geteste modellen (DWARF 3).",
+    "nothingToSend": "Vannacht is er niets gepland om te sturen",
+    "viewTelescopeSchedule": "Het plan tonen dat op de gekozen telescoop staat"
   },
   "wishlistPanel": {
     "title": "Verlanglijst",
@@ -551,11 +550,11 @@
     "timeRange": "{{start}} tot {{end}}"
   },
   "dwarfExport": {
-    "title": "Planning naar een telescoop sturen",
+    "title": "Het plan naar de telescoop sturen",
     "subtitle": "Nacht van {{night}}: {{name}} neemt deze blokken zelfstandig op.",
     "close": "Sluiten",
     "loading": "Telescopen laden…",
-    "noTelescopes": "Geen enkele telescoop neemt opnameschema’s aan. Alleen DWARF-telescopen (DWARF II, DWARF 3 en DWARF mini) kunnen de planning ontvangen.",
+    "noTelescopes": "De telescoop van de planning kan deze niet ontvangen: alleen bekende, geteste modellen (DWARF 3).",
     "telescope": "Telescoop",
     "noHost": "Dit profiel heeft geen IP-adres.",
     "filter": "Filter",
@@ -589,7 +588,7 @@
       "-16305": "{{name}} kon het schema niet opslaan. Probeer het opnieuw.",
       "-16306": "Dat schema is met een wachtwoord beveiligd.",
       "-16307": "{{name}} voert dit schema op dit moment uit.",
-      "-16308": "Het eerste blok begint te ver in de toekomst voor {{name}}.",
+      "-16308": "Het eerste blok begint te ver in de toekomst voor {{name}}: het accepteert alleen een plan dat binnen 12 uur begint.",
       "-16309": "{{name}} is bezet. Sluit de DWARFLAB-app en probeer het opnieuw.",
       "-11501": "{{name}} is met een andere taak bezig. Sluit de DWARFLAB-app en probeer het opnieuw."
     },
@@ -612,11 +611,49 @@
       "skipped": "Gemarkeerd als overgeslagen: wordt niet verstuurd.",
       "low-altitude": "Zakt tijdens het blok naar {{minAlt}}°, onder het minimum van de locatie ({{siteMinAlt}}°).",
       "mosaic-ignored": "Het mozaïek wordt nog niet verstuurd: {{name}} neemt één veld op.",
-      "far-ahead": "Begint over {{days}} dagen: {{name}} kan een schema zo ver vooruit weigeren.",
-      "already-started": "Het blok is al begonnen: {{name}} neemt de rest op."
+      "already-started": "Het blok is al begonnen: {{name}} neemt de rest op.",
+      "too-far-ahead": "{{name}} accepteert alleen een plan dat binnen 12 uur begint. Stuur het vanaf {{time}}."
     },
     "externalNone": "Externe filters die je monteert, voeg je toe op de pagina van de telescoop, onder Telescopen.",
     "externalHint": "Met een extern filter neemt {{name}} op door het ingebouwde {{base}}-filter.",
-    "externalHintNoBase": "Externe filters staan bij de ingebouwde."
+    "externalHintNoBase": "Externe filters staan bij de ingebouwde.",
+    "connectionError": "Geen verbinding met {{name}}. Controleer of hij aan staat en op het netwerk zit, en sluit de DWARFLAB-app: hij bedient één client tegelijk.",
+    "occupied": "{{name}} wordt door een andere client gebruikt: de DWARFLAB-app (op een telefoon of tablet, ook op de achtergrond), dwarfAlp of N.I.N.A. Verbreek daar de verbinding en probeer het opnieuw."
+  },
+  "planTelescope": {
+    "label": "Telescoop van de planning: {{name}}",
+    "switch": "De telescoop van deze planning wijzigen",
+    "heading": "Telescopen"
+  },
+  "dwarfSchedule": {
+    "title": "Plan op de telescoop",
+    "subtitle": "Wat {{name}} nu heeft opgeslagen.",
+    "reading": "{{name}} uitlezen…",
+    "empty": "{{name}} heeft geen plan opgeslagen.",
+    "fromApp": "gemaakt in de DWARFLAB-app",
+    "locked": "vergrendeld",
+    "noTasks": "Geen taken.",
+    "select": "{{name}} selecteren",
+    "shootingNoDelete": "{{name}} voert dit plan nu uit: het kan niet worden verwijderd.",
+    "delete": "Verwijderen",
+    "deleteConfirm": "Ja, verwijderen",
+    "confirmDelete_one": "{{count}} plan van {{name}} verwijderen? Dit kan niet ongedaan worden gemaakt.",
+    "confirmDelete_other": "{{count}} plannen van {{name}} verwijderen? Dit kan niet ongedaan worden gemaakt.",
+    "deleted_one": "Verwijderd: {{name}} heeft dat plan niet meer.",
+    "deleted_other": "Verwijderd: {{name}} heeft die {{count}} plannen niet meer.",
+    "deleteRefused": "{{name}} weigerde het te verwijderen (code {{code}}).",
+    "state": {
+      "0": "Nieuw",
+      "1": "Gepland",
+      "2": "Bezig",
+      "3": "Klaar",
+      "4": "Verlopen"
+    },
+    "closeAppHint": "{{name}} bedient maar één client tegelijk: sluit de DWARFLAB-app voor het verwijderen. Terwijl hij op een opgeslagen plan wacht, kan hij slapen: maak hem wakker om het te bekijken of te verwijderen.",
+    "load": "Laden",
+    "loadConfirm": "Ja, laden",
+    "loadTitle": "Dit plan terugzetten in de planner als de blokken van {{name}} voor die nacht",
+    "loadOne": "Vink alleen het plan aan dat je wilt laden",
+    "confirmLoad": "De blokken van {{name}} voor de nacht van {{day}} in de planner worden vervangen door dit plan."
   }
 }

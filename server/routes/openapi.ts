@@ -3783,6 +3783,16 @@ export const spec = {
           deviceCode: { type: 'integer', description: 'The DWARF error code, e.g. -16301' },
         },
       },
+      DwarfScheduleLoaded: {
+        type: 'object',
+        required: ['night', 'created', 'updated', 'removed'],
+        properties: {
+          night:   { type: 'string', format: 'date', description: 'Observing night the blocks were put on.' },
+          created: { type: 'integer' },
+          updated: { type: 'integer' },
+          removed: { type: 'integer' },
+        },
+      },
       DwarfDeviceSchedule: {
         type: 'object',
         required: ['scheduleId', 'name', 'state', 'result', 'startTime', 'endTime', 'locked', 'fromNebulis', 'tasks'],
@@ -3795,7 +3805,23 @@ export const spec = {
           endTime:     { type: 'string' },
           locked:      { type: 'boolean' },
           fromNebulis: { type: 'boolean' },
-          tasks:       { type: 'array', items: { type: 'object' } },
+          tasks: {
+            type: 'array',
+            items: {
+              type: 'object',
+              description: 'Read back from the task on the device. filter is the model label (VIS / Astro / HO) for a built-in filter.',
+              properties: {
+                name:        { type: 'string' },
+                startTime:   { type: 'string', nullable: true },
+                endTime:     { type: 'string', nullable: true },
+                state:       { type: 'integer' },
+                filter:      { type: 'string', nullable: true },
+                exposureSec: { type: 'number', nullable: true },
+                gain:        { type: 'integer', nullable: true },
+                count:       { type: 'integer', nullable: true },
+              },
+            },
+          },
         },
       },
       PlannedSessionDeleted: {
@@ -4839,6 +4865,26 @@ export const spec = {
           403: { description: 'FORBIDDEN. Admin only.' },
           422: { description: 'VALIDATION_ERROR' },
           502: { description: 'DWARF_DEVICE_ERROR. The telescope refused.' },
+          504: { description: 'DWARF_UNREACHABLE or DWARF_TIMEOUT' },
+        },
+      },
+    },
+    '/planned-sessions/dwarf-schedules/{scheduleId}/load': {
+      post: {
+        summary: 'Load a shooting schedule from a DWARF into the planner',
+        tags: ['Planner'],
+        description: 'Admin only. Reads the schedule from the telescope and makes it that telescope\u2019s plan for the schedule\u2019s night: blocks it came from are updated, the other tasks become new blocks, and the telescope\u2019s other blocks of that night are removed. Blocks of other telescopes are left alone.',
+        parameters: [
+          { name: 'scheduleId', in: 'path', required: true, schema: { type: 'string' } },
+          { name: 'telescopeId', in: 'query', required: true, schema: { type: 'string' } },
+        ],
+        responses: {
+          200: jsonResponse('Loaded', 'DwarfScheduleLoaded'),
+          403: { description: 'FORBIDDEN. Admin only.' },
+          404: { description: 'DWARF_NOT_FOUND. No such telescope, or no such schedule on it.' },
+          409: { description: 'DWARF_OCCUPIED. Another client holds the telescope.' },
+          422: { description: 'VALIDATION_ERROR' },
+          502: { description: 'DWARF_DEVICE_ERROR. The telescope refused, or the schedule has no readable task.' },
           504: { description: 'DWARF_UNREACHABLE or DWARF_TIMEOUT' },
         },
       },

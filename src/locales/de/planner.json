@@ -227,11 +227,10 @@
     "run": "Ausführen",
     "runTitle": "Den Plan dieser Nacht auf einem Teleskop ausführen",
     "nothingToRun": "Noch nichts zum Ausführen geplant",
-    "sendToTelescope": "Plan an {{name}} senden",
-    "sendToTelescopeAny": "Plan an ein Teleskop senden",
-    "sendToTelescopeTitle": "Die {{name}} zugewiesenen Blöcke dieser Nacht als Aufnahmeplan senden",
-    "sendToTelescopeAnyTitle": "Die Blöcke dieser Nacht als Aufnahmeplan an ihr Teleskop senden",
-    "noScheduleBlocks": "Kein Block dieser Nacht ist einem Teleskop mit Aufnahmeplänen (DWARF) zugewiesen"
+    "sendToTelescope": "Die Blöcke dieser Nacht an das gewählte Teleskop senden",
+    "sendNotSupported": "{{name}} kann den Plan nicht empfangen: nur bekannte, getestete Modelle (DWARF 3).",
+    "nothingToSend": "Heute Nacht ist nichts zum Senden geplant",
+    "viewTelescopeSchedule": "Den auf dem gewählten Teleskop gespeicherten Plan anzeigen"
   },
   "wishlistPanel": {
     "title": "Wunschliste",
@@ -551,11 +550,11 @@
     "timeRange": "{{start}} bis {{end}}"
   },
   "dwarfExport": {
-    "title": "Plan an ein Teleskop senden",
+    "title": "Plan an das Teleskop senden",
     "subtitle": "Nacht vom {{night}}: {{name}} nimmt diese Blöcke selbstständig auf.",
     "close": "Schließen",
     "loading": "Teleskope werden geladen…",
-    "noTelescopes": "Kein Teleskop nimmt Aufnahmepläne an. Nur DWARF-Teleskope (DWARF II, DWARF 3 und DWARF mini) können den Plan empfangen.",
+    "noTelescopes": "Das Teleskop des Plans kann ihn nicht empfangen: nur bekannte, getestete Modelle (DWARF 3).",
     "telescope": "Teleskop",
     "noHost": "Dieses Profil hat keine IP-Adresse.",
     "filter": "Filter",
@@ -589,7 +588,7 @@
       "-16305": "{{name}} konnte den Plan nicht speichern. Versuche es erneut.",
       "-16306": "Dieser Plan ist mit einem Passwort geschützt.",
       "-16307": "{{name}} führt diesen Plan gerade aus.",
-      "-16308": "Der erste Block beginnt für {{name}} zu weit in der Zukunft.",
+      "-16308": "Der erste Block beginnt für {{name}} zu weit in der Zukunft: Es nimmt nur einen Plan an, der in den nächsten 12 Stunden beginnt.",
       "-16309": "{{name}} ist beschäftigt. Schließe die DWARFLAB-App und versuche es erneut.",
       "-11501": "{{name}} ist mit einer anderen Aufgabe beschäftigt. Schließe die DWARFLAB-App und versuche es erneut."
     },
@@ -612,11 +611,49 @@
       "skipped": "Als übersprungen markiert: wird nicht gesendet.",
       "low-altitude": "Sinkt während des Blocks auf {{minAlt}}°, unter das Minimum des Ortes von {{siteMinAlt}}°.",
       "mosaic-ignored": "Das Mosaik wird noch nicht gesendet: {{name}} nimmt ein einzelnes Feld auf.",
-      "far-ahead": "Beginnt in {{days}} Tagen: {{name}} lehnt einen so weit entfernten Plan möglicherweise ab.",
-      "already-started": "Der Block hat bereits begonnen: {{name}} nimmt den Rest auf."
+      "already-started": "Der Block hat bereits begonnen: {{name}} nimmt den Rest auf.",
+      "too-far-ahead": "{{name}} nimmt nur einen Plan an, der in den nächsten 12 Stunden beginnt. Sende ihn ab {{time}}."
     },
     "externalNone": "Externe Filter, die du montierst, lassen sich auf der Seite des Teleskops unter Teleskope hinzufügen.",
     "externalHint": "Mit einem externen Filter nimmt {{name}} durch seinen eingebauten {{base}}-Filter auf.",
-    "externalHintNoBase": "Externe Filter stehen bei den eingebauten."
+    "externalHintNoBase": "Externe Filter stehen bei den eingebauten.",
+    "connectionError": "Keine Verbindung zu {{name}}. Prüfe, ob es eingeschaltet und im Netzwerk ist, und schließe die DWARFLAB-App: Es bedient nur einen Client gleichzeitig.",
+    "occupied": "{{name}} wird von einem anderen Client verwendet: der DWARFLAB-App (auf einem beliebigen Handy oder Tablet, auch im Hintergrund), dwarfAlp oder N.I.N.A. Trenne ihn dort und versuche es erneut."
+  },
+  "planTelescope": {
+    "label": "Teleskop des Plans: {{name}}",
+    "switch": "Das Teleskop dieses Plans wechseln",
+    "heading": "Teleskope"
+  },
+  "dwarfSchedule": {
+    "title": "Auf dem Teleskop gespeicherter Plan",
+    "subtitle": "Was {{name}} gerade gespeichert hat.",
+    "reading": "{{name}} wird abgefragt…",
+    "empty": "{{name}} hat keinen Plan gespeichert.",
+    "fromApp": "in der DWARFLAB-App erstellt",
+    "locked": "gesperrt",
+    "noTasks": "Keine Aufgaben.",
+    "select": "{{name}} auswählen",
+    "shootingNoDelete": "{{name}} nimmt diesen Plan gerade auf: er kann nicht gelöscht werden.",
+    "delete": "Löschen",
+    "deleteConfirm": "Ja, löschen",
+    "confirmDelete_one": "{{count}} Plan von {{name}} löschen? Das kann nicht rückgängig gemacht werden.",
+    "confirmDelete_other": "{{count}} Pläne von {{name}} löschen? Das kann nicht rückgängig gemacht werden.",
+    "deleted_one": "Gelöscht: {{name}} hat diesen Plan nicht mehr.",
+    "deleted_other": "Gelöscht: {{name}} hat diese {{count}} Pläne nicht mehr.",
+    "deleteRefused": "{{name}} hat das Löschen abgelehnt (Code {{code}}).",
+    "state": {
+      "0": "Neu",
+      "1": "Ausstehend",
+      "2": "Läuft",
+      "3": "Fertig",
+      "4": "Abgelaufen"
+    },
+    "closeAppHint": "{{name}} bedient nur einen Client gleichzeitig: Schließe die DWARFLAB-App vor dem Löschen. Während sie auf einen gespeicherten Plan wartet, kann sie schlafen: Wecke sie zum Abfragen oder Löschen.",
+    "load": "Laden",
+    "loadConfirm": "Ja, laden",
+    "loadTitle": "Diesen Plan als Blöcke von {{name}} für seine Nacht in den Planer zurückholen",
+    "loadOne": "Markiere nur den Plan, der geladen werden soll",
+    "confirmLoad": "Die Blöcke von {{name}} für die Nacht vom {{day}} im Planer werden durch diesen Plan ersetzt."
   }
 }

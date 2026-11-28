@@ -21,10 +21,10 @@ import { ScheduleState, type ShootingScheduleMsg, type ShootingTaskMsg } from '.
 export type IssueCode =
   // errors
   | 'no-blocks' | 'site-no-coords' | 'missing-exposure' | 'invalid-exposure' | 'missing-gain'
-  | 'invalid-gain' | 'unknown-filter' | 'too-short' | 'overlap' | 'in-past' | 'invalid-frame-count'
+  | 'invalid-gain' | 'unknown-filter' | 'too-short' | 'overlap' | 'in-past' | 'too-far-ahead' | 'invalid-frame-count'
   | 'no-telescope' | 'other-telescope'
   // warnings
-  | 'filter-guessed' | 'trimmed' | 'skipped' | 'low-altitude' | 'mosaic-ignored' | 'far-ahead' | 'already-started';
+  | 'filter-guessed' | 'trimmed' | 'skipped' | 'low-altitude' | 'mosaic-ignored' | 'already-started';
 
 export interface Issue {
   code: IssueCode;
@@ -89,8 +89,12 @@ export interface BuildResult {
   params: string;
 }
 
-/** Starting more than this far ahead may be refused (-16308); the real limit is unmeasured. */
-const FAR_AHEAD_SEC = 3 * 86_400;
+/** The device refuses (-16308) a schedule whose first task starts more than
+ *  about 12 h after its clock; later tasks may start beyond that. Measured on a
+ *  DWARF 3 (V1.5.5.1, 2026-11-25): a start 11 h 57 min ahead was accepted,
+ *  11 h 59 min refused, one with a second task 14 h ahead accepted. A few
+ *  minutes are kept as margin for the device's clock. */
+export const START_AHEAD_MAX_SEC = 12 * 3600 - 5 * 60;
 const ALT_SAMPLE_SEC = 600;
 
 const floorMinute = (sec: number) => sec - (sec % 60);
@@ -168,8 +172,6 @@ export function buildSchedule(input: BuildInput): BuildResult {
       ok = false;
     } else if (startSec <= nowSec) {
       warnings.push({ ...who, code: 'already-started' });
-    } else if (startSec - nowSec > FAR_AHEAD_SEC) {
-      warnings.push({ ...who, code: 'far-ahead', data: { days: Math.round((startSec - nowSec) / 86_400) } });
     }
 
     let exposure: DwarfExposure | null = null;
@@ -263,6 +265,17 @@ export function buildSchedule(input: BuildInput): BuildResult {
     }
   }
 
+  // Too early to send: the device would refuse it (see START_AHEAD_MAX_SEC).
+  const first = tasks.length ? tasks.reduce((a, b) => (b.startSec < a.startSec ? b : a)) : null;
+  if (first && first.startSec - nowSec > START_AHEAD_MAX_SEC) {
+    errors.push({
+      blockId: first.blockId,
+      objectName: first.objectName,
+      code: 'too-far-ahead',
+      data: { sendFrom: new Date((first.startSec - START_AHEAD_MAX_SEC) * 1000).toISOString() },
+    });
+  }
+
   if (input.blocks.length === 0 || (tasks.length === 0 && errors.length === 0)) errors.push({ code: 'no-blocks' });
 
   const params = JSON.stringify({
@@ -285,15 +298,24 @@ export function buildSchedule(input: BuildInput): BuildResult {
   };
 }
 
+/** A schedule task id, unique across schedules: the schedule id without its
+ *  suffix, then the block. */
+export function taskIdFor(scheduleId: string, blockId: number): string {
+  return `${scheduleId.replace(/\.Nebulis$/, '')}_b${blockId}`;
+}
+
 /** The wire message for a built schedule. Call only when `errors` is empty. */
 export function toScheduleMsg(built: BuildResult, deviceId: number, nowSec: number): ShootingScheduleMsg {
   if (built.startSec === null || built.endSec === null) throw new Error('schedule has no tasks');
   const tasks: ShootingTaskMsg[] = built.tasks.map(t => ({
     scheduleId: built.scheduleId,
     params: t.params,
-    // Left empty, as dwarf_python_api sends it: the device assigns task ids,
-    // and the whole schedule is re-sent on an update anyway.
-    scheduleTaskId: '',
+    // One id per task. The device does not assign them: it stores what it is
+    // sent, so empty ids (as dwarf_python_api sends them) collide from the
+    // second task on and the sync fails with -1 after storing the first one
+    // (field-tested, DWARF 3 V1.5.5.1). Stable per block, so re-sending after
+    // the stored copy is deleted reuses the same ids.
+    scheduleTaskId: taskIdFor(built.scheduleId, t.blockId),
     paramMode: 0,
     paramVersion: 1,
     createFrom: 2, // manual entry

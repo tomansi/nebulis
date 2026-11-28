@@ -27,9 +27,9 @@ import {
   decodeSyncReply, encodeSetTime, encodeShootingSchedule, ScheduleErrorCode,
 } from '../../server/lib/dwarfSchedule/messages';
 import { DWARF_MODELS, exposureFor, filterFor, gainIsValid, gainsOf } from '../../server/lib/dwarfSchedule/models';
-import { buildSchedule, scheduleIdFor, toScheduleMsg } from '../../server/lib/dwarfSchedule/build';
+import { buildSchedule, scheduleIdFor, toScheduleMsg, START_AHEAD_MAX_SEC } from '../../server/lib/dwarfSchedule/build';
 import {
-  exportToDwarf, previewExport, listDeviceSchedules, deleteDeviceSchedule, listDwarfTelescopes,
+  exportToDwarf, previewExport, listDeviceSchedules, deleteDeviceSchedule, listDwarfTelescopes, loadDeviceSchedule,
   timezoneOffsetHours, DwarfExportError,
 } from '../../server/lib/dwarfSchedule/service';
 import type { WebSocketLike } from '../../server/lib/dwarfSchedule/client';
@@ -177,6 +177,15 @@ describe('buildSchedule', () => {
   it('skips skipped blocks, refuses ended ones and warns on started ones', () => {
     expect(build([block({ skipped: 1 }), block({ id: 2 })]).warnings.map(w => w.code)).toContain('skipped');
     expect(build([block()], Date.parse('2026-12-01T23:00:00Z')).errors.map(e => e.code)).toContain('in-past');
+  });
+
+  it('refuses a schedule whose first block starts more than 12 hours ahead', () => {
+    const start = Date.parse(block().startTime);
+    const early = build([block()], start - 13 * 3600_000);
+    expect(early.errors).toEqual([expect.objectContaining({ code: 'too-far-ahead', data: { sendFrom: expect.any(String) } })]);
+    // Sendable from 12 h before the start, minus the margin.
+    expect(Date.parse(early.errors[0].data!.sendFrom as string)).toBe(Math.ceil(start / 60_000) * 60_000 - START_AHEAD_MAX_SEC * 1000);
+    expect(build([block()], start - 11 * 3600_000).errors.map(e => e.code)).not.toContain('too-far-ahead');
     expect(build([block()], Date.parse('2026-12-01T21:00:00Z')).warnings.map(w => w.code)).toContain('already-started');
   });
 
@@ -204,6 +213,19 @@ describe('timezoneOffsetHours', () => {
     expect(timezoneOffsetHours('Europe/Madrid', new Date('2026-12-01T12:00:00Z'))).toBe(1);
     expect(timezoneOffsetHours('Europe/Madrid', new Date('2026-07-01T12:00:00Z'))).toBe(2);
     expect(timezoneOffsetHours('Asia/Kolkata', new Date('2026-07-01T12:00:00Z'))).toBe(5.5);
+  });
+});
+
+describe('task ids', () => {
+  it('gives every task its own non-empty id', () => {
+    const built = build([
+      block({ id: 1 }),
+      block({ id: 2, startTime: '2026-12-01T22:00:00.000Z', endTime: '2026-12-01T23:00:00.000Z' }),
+    ]);
+    const ids = toScheduleMsg(built, 2, 1).shootingTasks.map(t => t.scheduleTaskId);
+    expect(ids).toEqual([`${built.scheduleId.replace(/\.Nebulis$/, '')}_b1`, `${built.scheduleId.replace(/\.Nebulis$/, '')}_b2`]);
+    const sent = decodeShootingSchedule(new ProtoReader(encodeScheduleRequest(toScheduleMsg(built, 2, 1))).repeated(1)[0]);
+    expect(sent.shootingTasks.map(t => t.scheduleTaskId)).toEqual(ids);
   });
 });
 
@@ -267,21 +289,23 @@ describe('external filters', () => {
 type Responder = (cmd: number, data: Buffer) => Buffer | null;
 
 /** A DWARF that answers each request with `responder` (null = no answer). */
-function fakeDwarf(responder: Responder, opts: { refuse?: boolean } = {}) {
+function fakeDwarf(responder: Responder, opts: { refuse?: boolean; occupied?: boolean } = {}) {
   const sent: Array<{ moduleId: number; cmd: number; data: Buffer }> = [];
   class FakeSocket implements WebSocketLike {
     binaryType = 'arraybuffer';
     readyState = 0;
-    private listeners: Record<string, Array<(ev: { data?: unknown }) => void>> = {};
+    private listeners: Record<string, Array<(ev: { data?: unknown; code?: number }) => void>> = {};
     constructor(readonly url: string) {
       setTimeout(() => {
         if (opts.refuse) { this.emit('error', {}); this.emit('close', {}); return; }
         this.readyState = 1;
         this.emit('open', {});
+        // Accepts, then closes at once, as a DWARF held by another client does.
+        if (opts.occupied) setTimeout(() => { this.readyState = 3; this.emit('close', { code: 4409 }); }, 0);
       }, 0);
     }
-    addEventListener(type: string, l: (ev: { data?: unknown }) => void) { (this.listeners[type] ??= []).push(l); }
-    private emit(type: string, ev: { data?: unknown }) { for (const l of this.listeners[type] ?? []) l(ev); }
+    addEventListener(type: string, l: (ev: { data?: unknown; code?: number }) => void) { (this.listeners[type] ??= []).push(l); }
+    private emit(type: string, ev: { data?: unknown; code?: number }) { for (const l of this.listeners[type] ?? []) l(ev); }
     send(raw: Uint8Array | string) {
       if (typeof raw === 'string') return;
       const p = decodeWsPacket(Buffer.from(raw));
@@ -401,22 +425,80 @@ describe('exportToDwarf', () => {
       .rejects.toMatchObject({ name: 'DwarfExportError', code: 'unreachable' });
   });
 
+  it('says so when another client holds the DWARF', async () => {
+    const dwarf = fakeDwarf(() => null, { occupied: true });
+    await expect(exportToDwarf(input(), { WebSocketImpl: dwarf.WebSocketImpl, now: () => NOW }))
+      .rejects.toMatchObject({ name: 'DwarfExportError', code: 'occupied' });
+  });
+
   it('refuses a profile that is not a DWARF', () => {
     const seestar = createProfile({ name: 'S50', model: 'SeeStar S50', autoImportEnabled: false }).id;
     expect(() => previewExport({ ...input(), telescopeId: seestar })).toThrow(DwarfExportError);
   });
 
   it('lists and deletes schedules on the device', async () => {
-    const msg = toScheduleMsg(build([block()]), 3, 1_764_612_000);
+    const built = build([block()]);
+    const msg = toScheduleMsg(built, 3, 1_764_612_000);
     const all = new ProtoWriter().message(1, encodeShootingSchedule(msg)).finish();
     const list = await listDeviceSchedules(profileId, { WebSocketImpl: fakeDwarf(() => all).WebSocketImpl });
     expect(list).toEqual([expect.objectContaining({ scheduleId: msg.scheduleId, fromNebulis: true, tasks: [expect.objectContaining({ name: 'M31' })] })]);
+    // Each task reads back with the settings the planner shows.
+    const [t0] = built.tasks;
+    expect(list[0].tasks[0]).toMatchObject({ filter: t0.filter!.label, exposureSec: t0.exposure.sec, gain: t0.gain, count: t0.count });
 
     PlannedSessions.markExported([{ id: blockIds[0], hash: 'h' }], profileId, msg.scheduleId);
     const del = fakeDwarf(() => new ProtoWriter().string(1, msg.scheduleId).finish());
     await deleteDeviceSchedule(profileId, msg.scheduleId, { WebSocketImpl: del.WebSocketImpl });
     expect(del.sent[0].cmd).toBe(Cmd.DELETE_SHOOTING_SCHEDULE);
     expect(PlannedSessions.getById(blockIds[0])!.dwarfScheduleId).toBeNull();
+  });
+
+  it('loads a schedule it sent back into the planner, as that night\'s blocks', async () => {
+    const preview = previewExport(input(), { now: () => NOW });
+    const msg = toScheduleMsg(preview, 2, Math.floor(NOW / 1000));
+    const all = new ProtoWriter().message(1, encodeShootingSchedule(msg)).finish();
+    // Since sending: the block was changed, another was added, and a block of
+    // another telescope shares the night.
+    PlannedSessions.update(blockIds[0], { gain: 120, filter: 'HO' });
+    const extra = PlannedSessions.create({ objectId: 'M33', objectName: 'M33', ra: 1.56, dec: 30.66, startTime: '2026-12-01T23:00:00Z', endTime: '2026-12-02T01:00:00Z', telescopeId: profileId });
+    const otherScope = createProfile({ name: 'Other', model: 'Dwarf 3', kind: 'dwarf-3', hostname: '192.0.2.11', autoImportEnabled: false }).id;
+    const other = PlannedSessions.create({ objectId: 'M1', objectName: 'M1', ra: 5.57, dec: 22.01, startTime: '2026-12-01T23:00:00Z', endTime: '2026-12-02T01:00:00Z', telescopeId: otherScope });
+
+    const r = await loadDeviceSchedule(profileId, msg.scheduleId, { WebSocketImpl: fakeDwarf(() => all).WebSocketImpl, now: () => NOW });
+    expect(r).toEqual({ night: '2026-12-01', created: 0, updated: 1, removed: 1 });
+    expect(PlannedSessions.getById(blockIds[0])).toMatchObject({ gain: 60, filter: 'Astro', exposureSec: 60, dwarfScheduleId: msg.scheduleId });
+    expect(PlannedSessions.getById(extra.id)).toBeUndefined();
+    expect(PlannedSessions.getById(other.id)).toBeDefined();
+    // Back as it was sent: the preview sees no change.
+    expect(PlannedSessions.getById(blockIds[0])!.dwarfExportHash).toBe(preview.tasks[0].hash);
+  });
+
+  it('loads a schedule made in the DWARFLAB app as new blocks', async () => {
+    PlannedSessions.remove(blockIds[0]);
+    const start = Math.floor(Date.parse('2026-12-01T19:00:00Z') / 1000);
+    const params = JSON.stringify({
+      name: 'Heart Nebula', wellknownName: 'IC 1805', ra: 2.5449, dec: 61.4569, startTime: start, endTime: start + 5400,
+      shutterIndex: 162, shutterName: '60', gainIndex: 80, gainName: '80', count: 90, filterModeIndex: 2, filterModeName: 'Duo-Band Filter',
+    });
+    const msg = {
+      scheduleId: 'heart.Android', scheduleName: 'Heart', deviceId: 2, startTime: start, endTime: start + 5400,
+      createdTime: start, updatedTime: start, state: 1, lock: 0, password: '', paramMode: 0, paramVersion: 1, params: '{}', scheduleTime: start,
+      shootingTasks: [{ scheduleId: 'heart.Android', params, scheduleTaskId: 'x1', paramMode: 0, paramVersion: 1, createFrom: 0 }],
+    };
+    const all = new ProtoWriter().message(1, encodeShootingSchedule(msg)).finish();
+    const r = await loadDeviceSchedule(profileId, 'heart.Android', { WebSocketImpl: fakeDwarf(() => all).WebSocketImpl, now: () => NOW });
+    expect(r).toEqual({ night: '2026-12-01', created: 1, updated: 0, removed: 0 });
+    const [b] = PlannedSessions.getAll();
+    expect(b).toMatchObject({
+      objectId: 'IC1805', objectName: 'Heart Nebula', telescopeId: profileId, filter: 'HO', filterBand: 'narrowband',
+      exposureSec: 60, gain: 80, frameCount: 90, startTime: '2026-12-01T19:00:00.000Z', dwarfScheduleId: null,
+    });
+  });
+
+  it('says so when the schedule is no longer on the DWARF', async () => {
+    const empty = new ProtoWriter().int(2, 0).finish();
+    await expect(loadDeviceSchedule(profileId, 'gone.Nebulis', { WebSocketImpl: fakeDwarf(() => empty).WebSocketImpl }))
+      .rejects.toMatchObject({ name: 'DwarfExportError', code: 'not-found' });
   });
 
   it('deletes the stored copy before sending the same schedule again', async () => {

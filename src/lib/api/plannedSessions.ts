@@ -132,9 +132,9 @@ export interface DwarfTelescope {
 
 export type DwarfIssueCode =
   | 'no-blocks' | 'site-no-coords' | 'missing-exposure' | 'invalid-exposure' | 'missing-gain'
-  | 'invalid-gain' | 'unknown-filter' | 'too-short' | 'overlap' | 'in-past' | 'invalid-frame-count'
+  | 'invalid-gain' | 'unknown-filter' | 'too-short' | 'overlap' | 'in-past' | 'too-far-ahead' | 'invalid-frame-count'
   | 'no-telescope' | 'other-telescope'
-  | 'filter-guessed' | 'trimmed' | 'skipped' | 'low-altitude' | 'mosaic-ignored' | 'far-ahead' | 'already-started';
+  | 'filter-guessed' | 'trimmed' | 'skipped' | 'low-altitude' | 'mosaic-ignored' | 'already-started';
 
 export interface DwarfIssue {
   code: DwarfIssueCode;
@@ -191,7 +191,10 @@ export interface DwarfDeviceSchedule {
   endTime: string;
   locked: boolean;
   fromNebulis: boolean;
-  tasks: Array<{ name: string; startTime: string | null; endTime: string | null; state: number }>;
+  tasks: Array<{
+    name: string; startTime: string | null; endTime: string | null; state: number;
+    filter: string | null; exposureSec: number | null; gain: number | null; count: number | null;
+  }>;
 }
 
 export const listDwarfTelescopes = () => fetchJSON<DwarfTelescope[]>('/planned-sessions/dwarf-telescopes');
@@ -204,6 +207,13 @@ export const sendDwarfExport = (body: DwarfExportBody) =>
 
 export const listDwarfDeviceSchedules = (telescopeId: string) =>
   fetchJSON<DwarfDeviceSchedule[]>(`/planned-sessions/dwarf-schedules?telescopeId=${encodeURIComponent(telescopeId)}`);
+
+/** Puts a schedule stored on the DWARF back into the planner (that telescope's blocks of its night). */
+export const loadDwarfDeviceSchedule = (telescopeId: string, scheduleId: string) =>
+  fetchJSON<{ night: string; created: number; updated: number; removed: number }>(
+    `/planned-sessions/dwarf-schedules/${encodeURIComponent(scheduleId)}/load?telescopeId=${encodeURIComponent(telescopeId)}`,
+    { method: 'POST' },
+  );
 
 export const deleteDwarfDeviceSchedule = (telescopeId: string, scheduleId: string) =>
   fetchJSON<{ deleted: boolean }>(

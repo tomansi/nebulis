@@ -227,11 +227,10 @@
     "run": "Run",
     "runTitle": "Run this night's plan on a telescope",
     "nothingToRun": "Nothing scheduled to run yet",
-    "sendToTelescope": "Send the plan to {{name}}",
-    "sendToTelescopeAny": "Send the plan to a telescope",
-    "sendToTelescopeTitle": "Send tonight's blocks assigned to {{name}} as a shooting schedule",
-    "sendToTelescopeAnyTitle": "Send tonight's blocks to their telescope as a shooting schedule",
-    "noScheduleBlocks": "No block tonight is assigned to a telescope that takes shooting schedules (DWARF)"
+    "sendToTelescope": "Send tonight's blocks to the selected telescope",
+    "sendNotSupported": "{{name}} cannot receive the plan: only known, tested models (DWARF 3) can.",
+    "nothingToSend": "Nothing planned tonight to send",
+    "viewTelescopeSchedule": "Show the plan set on the selected telescope"
   },
   "wishlistPanel": {
     "title": "Wishlist",
@@ -551,11 +550,11 @@
     "timeRange": "{{start}} to {{end}}"
   },
   "dwarfExport": {
-    "title": "Send the plan to a telescope",
+    "title": "Send the plan to the telescope",
     "subtitle": "Night of {{night}}: {{name}} will shoot these blocks on its own.",
     "close": "Close",
     "loading": "Loading telescopes…",
-    "noTelescopes": "No telescope here takes a shooting schedule. Only DWARF telescopes (DWARF II, DWARF 3 and DWARF mini) can receive the plan.",
+    "noTelescopes": "The telescope of the plan cannot receive it: only known, tested models (DWARF 3) can.",
     "telescope": "Telescope",
     "noHost": "This profile has no IP address.",
     "filter": "Filter",
@@ -589,7 +588,7 @@
       "-16305": "{{name}} could not save the schedule. Try again.",
       "-16306": "That schedule is locked with a password.",
       "-16307": "{{name}} is shooting this schedule right now.",
-      "-16308": "The first block starts too far ahead for {{name}}.",
+      "-16308": "The first block starts too far ahead for {{name}}: it only accepts a plan that starts within the next 12 hours.",
       "-16309": "{{name}} is busy. Close the DWARFLAB app and try again.",
       "-11501": "{{name}} is busy with another task. Close the DWARFLAB app and try again."
     },
@@ -612,11 +611,49 @@
       "skipped": "Marked as skipped: not sent.",
       "low-altitude": "Drops to {{minAlt}}° during the block, under the site minimum of {{siteMinAlt}}°.",
       "mosaic-ignored": "The mosaic is not sent yet: {{name}} will shoot a single field.",
-      "far-ahead": "Starts in {{days}} days: {{name}} may refuse a schedule that far ahead.",
-      "already-started": "The block has already started: {{name}} will shoot what is left."
+      "already-started": "The block has already started: {{name}} will shoot what is left.",
+      "too-far-ahead": "{{name}} only accepts a plan that starts within the next 12 hours. Send it from {{time}}."
     },
     "externalNone": "External filters you mount can be added on the telescope's page, under Telescopes.",
     "externalHint": "With an external filter, {{name}} shoots through its built-in {{base}} filter.",
-    "externalHintNoBase": "External filters are listed with the built-in ones."
+    "externalHintNoBase": "External filters are listed with the built-in ones.",
+    "connectionError": "Could not connect to {{name}}. Check that it is on and on the network, and close the DWARFLAB app: it serves one client at a time.",
+    "occupied": "{{name}} is in use by another client: the DWARFLAB app (on any phone or tablet, even in the background), dwarfAlp or N.I.N.A. Close it there and try again."
+  },
+  "planTelescope": {
+    "label": "Telescope of the plan: {{name}}",
+    "switch": "Change the telescope this plan is for",
+    "heading": "Telescopes"
+  },
+  "dwarfSchedule": {
+    "title": "Plan set on the telescope",
+    "subtitle": "What {{name}} has stored right now.",
+    "reading": "Reading {{name}}…",
+    "empty": "{{name}} has no plan stored.",
+    "fromApp": "made in the DWARFLAB app",
+    "locked": "locked",
+    "noTasks": "No tasks.",
+    "select": "Select {{name}}",
+    "shootingNoDelete": "{{name}} is shooting this plan now: it cannot be deleted.",
+    "delete": "Delete",
+    "deleteConfirm": "Yes, delete",
+    "confirmDelete_one": "Delete {{count}} plan from {{name}}? This cannot be undone.",
+    "confirmDelete_other": "Delete {{count}} plans from {{name}}? This cannot be undone.",
+    "deleted_one": "Deleted: {{name}} no longer has that plan.",
+    "deleted_other": "Deleted: {{name}} no longer has those {{count}} plans.",
+    "deleteRefused": "{{name}} refused to delete it (code {{code}}).",
+    "state": {
+      "0": "New",
+      "1": "Pending",
+      "2": "Shooting",
+      "3": "Finished",
+      "4": "Expired"
+    },
+    "closeAppHint": "{{name}} only answers one client at a time: close the DWARFLAB app before deleting. While it waits for a stored plan it may be asleep: wake it to read or delete.",
+    "load": "Load",
+    "loadConfirm": "Yes, load",
+    "loadTitle": "Put this plan back into the planner as the blocks of {{name}} for its night",
+    "loadOne": "Tick only the plan to load",
+    "confirmLoad": "The planner blocks of {{name}} for the night of {{day}} will be replaced by this plan."
   }
 }

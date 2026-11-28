@@ -19,11 +19,16 @@ export interface WebSocketLike {
   readyState: number;
   send(data: Uint8Array | string): void;
   close(): void;
-  addEventListener(type: 'open' | 'close' | 'error' | 'message', listener: (ev: { data?: unknown }) => void): void;
+  addEventListener(type: 'open' | 'close' | 'error' | 'message', listener: (ev: { data?: unknown; code?: number }) => void): void;
 }
 export type WebSocketCtor = new (url: string) => WebSocketLike;
 
-export type DwarfConnectionErrorCode = 'unreachable' | 'timeout' | 'closed';
+export type DwarfConnectionErrorCode = 'unreachable' | 'timeout' | 'closed' | 'occupied';
+
+/** WebSocket close code the DWARF sends, right after accepting, while another
+ *  client (the DWARFLAB app on any device, dwarfAlp, …) holds it; reason
+ *  "DEVICE_OCCUPIED" (field-observed, DWARF 3 V1.5.5.1). */
+export const DWARF_CLOSE_OCCUPIED = 4409;
 
 export class DwarfConnectionError extends Error {
   constructor(readonly code: DwarfConnectionErrorCode, message: string) {
@@ -48,10 +53,13 @@ export class DwarfClient {
   private waiters: Waiter[] = [];
   private notifyHandlers: Array<(p: WsPacket) => void> = [];
   private closed = false;
+  private closeError: Error | null = null;
 
   private constructor(private ws: WebSocketLike, readonly host: string, readonly clientId: string) {
     ws.addEventListener('message', ev => this.onMessage(ev.data));
-    ws.addEventListener('close', () => this.failAll(new DwarfConnectionError('closed', `The DWARF at ${host} closed the connection`)));
+    ws.addEventListener('close', ev => this.failAll(ev.code === DWARF_CLOSE_OCCUPIED
+      ? new DwarfConnectionError('occupied', `The DWARF at ${host} is in use by another client`)
+      : new DwarfConnectionError('closed', `The DWARF at ${host} closed the connection`)));
     ws.addEventListener('error', () => this.failAll(new DwarfConnectionError('closed', `Connection to the DWARF at ${host} failed`)));
   }
 
@@ -120,6 +128,8 @@ export class DwarfClient {
 
   private failAll(err: Error): void {
     this.closed = true;
+    // The first reason wins: a close with a code says more than the error after it.
+    this.closeError ??= err;
     for (const w of this.waiters.splice(0)) {
       clearTimeout(w.timer);
       w.reject(err);
@@ -129,7 +139,7 @@ export class DwarfClient {
   /** Send one request and wait for the device's answer to the same command. */
   request(moduleId: number, cmd: number, data: Buffer, timeoutMs = 10_000): Promise<Buffer> {
     if (this.closed || this.ws.readyState !== OPEN) {
-      return Promise.reject(new DwarfConnectionError('closed', `The connection to the DWARF at ${this.host} is closed`));
+      return Promise.reject(this.closeError ?? new DwarfConnectionError('closed', `The connection to the DWARF at ${this.host} is closed`));
     }
     return new Promise<Buffer>((resolve, reject) => {
       const timer = setTimeout(() => {

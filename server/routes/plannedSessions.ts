@@ -15,6 +15,8 @@
  * POST   /api/v1/planned-sessions/dwarf-export                  Send it to the DWARF.
  * GET    /api/v1/planned-sessions/dwarf-schedules?telescopeId=  Schedules stored on the device.
  * DELETE /api/v1/planned-sessions/dwarf-schedules/:scheduleId?telescopeId=
+ * POST   /api/v1/planned-sessions/dwarf-schedules/:scheduleId/load?telescopeId=
+ *        Put it back into the planner as that telescope's blocks for its night.
  *
  * Every listed session carries an `outcome` (plan vs actual, computed from the
  * library on read — see server/lib/planOutcome.ts). Add `?outcomes=0` to skip
@@ -129,6 +131,7 @@ function dwarfErrorStatus(err: DwarfExportError): number {
     case 'no-host': return 422;
     case 'unreachable':
     case 'timeout': return 504;
+    case 'occupied': return 409;
     default: return 502;
   }
 }
@@ -229,6 +232,20 @@ router.get('/dwarf-schedules', requireAdmin, async (req: Request, res: Response)
   }
   try {
     res.apiSuccess(await DwarfSchedule.listDeviceSchedules(telescopeId));
+  } catch (err) {
+    sendDwarfError(res, err);
+  }
+});
+
+router.post('/dwarf-schedules/:scheduleId/load', requireAdmin, async (req: Request, res: Response) => {
+  const telescopeId = typeof req.query.telescopeId === 'string' ? req.query.telescopeId : '';
+  const scheduleId = String(req.params.scheduleId ?? '');
+  if (!telescopeId || !scheduleId || scheduleId.length > 256) {
+    res.apiError(422, 'VALIDATION_ERROR', 'telescopeId and scheduleId are required');
+    return;
+  }
+  try {
+    res.apiSuccess(await DwarfSchedule.loadDeviceSchedule(telescopeId, scheduleId));
   } catch (err) {
     sendDwarfError(res, err);
   }

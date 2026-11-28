@@ -28,7 +28,7 @@ import {
   type DragMoveEvent,
   type DragStartEvent,
 } from '@dnd-kit/core';
-import { CalendarRange, CalendarPlus, Check, Copy, ListTree, Frame, Moon, Share2, Telescope } from 'lucide-react';
+import { CalendarRange, CalendarPlus, Check, ChevronDown, ChevronUp, Copy, ListTree, Frame, Moon, Share2, Telescope } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../hooks/useTheme';
 import { getPlannerTargets, getForecastForSite, getBlockVerdicts, type ForecastHour, type PlannerTarget } from '../lib/api/planner';
@@ -111,6 +111,11 @@ import { FilterSuggestionPanel } from '../components/planner/FilterSuggestionPan
 import { AutoPlanModal } from '../components/planner/AutoPlanModal';
 import { PlanShareModal } from '../components/planner/PlanShareModal';
 import { DwarfExportModal } from '../components/planner/DwarfExportModal';
+import { DwarfDeviceScheduleModal } from '../components/planner/DwarfDeviceScheduleModal';
+import { PlanTelescopePicker } from '../components/planner/PlanTelescopePicker';
+
+/** The telescope the planner last planned for (see the Telescope of the plan section). */
+const PLAN_TELESCOPE_KEY = 'nebulis.planner.telescopeId';
 import { useAuth } from '../contexts/AuthContext';
 import { TourAnchor } from '../components/tour/TourAnchor';
 import type { PlanBlock } from '../lib/planTypes';
@@ -274,6 +279,42 @@ export function PlannerPage() {
   // edited on another device (phone in the field, a second browser tab) shows up
   // here without a manual reload. Unlike the library queries, listing sessions is
   // a cheap indexed SQLite read, not a filesystem walk, so a 30s refetch is fine.
+  // ── Telescope of the plan ──────────────────────────────────────────────
+  // Each telescope profile has its own plan. The planner shows and changes
+  // the chosen one's blocks only (plus blocks assigned to none, e.g. added
+  // from Explore), and new blocks are assigned to it. With one telescope it is
+  // simply that one and no picker is shown.
+  const { isAdmin } = useAuth();
+  const telescopesQuery = useQuery({ queryKey: ['telescopes'], queryFn: listTelescopes });
+  const planTelescopes = useMemo(
+    () => (telescopesQuery.data ?? []).filter(p => !p.archivedAt).map(p => ({ id: p.id, name: p.name, color: p.color })),
+    [telescopesQuery.data],
+  );
+  const [pickedTelescopeId, setPickedTelescopeId] = useState<string | null>(() => {
+    try { return localStorage.getItem(PLAN_TELESCOPE_KEY); } catch { return null; }
+  });
+  const planTelescopeId = planTelescopes.some(p => p.id === pickedTelescopeId)
+    ? pickedTelescopeId
+    : planTelescopes[0]?.id ?? null;
+  const pickPlanTelescope = useCallback((id: string) => {
+    setPickedTelescopeId(id);
+    try { localStorage.setItem(PLAN_TELESCOPE_KEY, id); } catch { /* private mode */ }
+  }, []);
+  // Read by the create and copy paths, which are callbacks with their own deps.
+  const planTelescopeRef = useRef<string | null>(planTelescopeId);
+  useEffect(() => { planTelescopeRef.current = planTelescopeId; }, [planTelescopeId]);
+  const forPlanTelescope = useCallback(
+    (list: PlannedSession[]) => (planTelescopeId ? list.filter(b => !b.telescopeId || b.telescopeId === planTelescopeId) : list),
+    [planTelescopeId],
+  );
+  const forPlanTelescopeRef = useRef(forPlanTelescope);
+  useEffect(() => { forPlanTelescopeRef.current = forPlanTelescope; }, [forPlanTelescope]);
+  /** Creates a block on the plan's telescope unless one is given. */
+  const createBlock = useCallback(
+    (body: PlannedSessionCreate) => createPlannedSession({ ...body, telescopeId: body.telescopeId ?? planTelescopeRef.current }),
+    [],
+  );
+
   const sessionsQuery = useQuery({
     queryKey: ['planned-sessions', timelineStartIso, timelineEndIso],
     enabled: timelineStartIso != null && timelineEndIso != null,
@@ -283,7 +324,7 @@ export function PlannerPage() {
         ? listPlannedSessions({ from: timelineStartIso, to: timelineEndIso })
         : Promise.resolve([]),
   });
-  const sessions = useMemo(() => sessionsQuery.data ?? [], [sessionsQuery.data]);
+  const sessions = useMemo(() => forPlanTelescope(sessionsQuery.data ?? []), [sessionsQuery.data, forPlanTelescope]);
 
   // How many blocks the night before holds, so "Copy last night" can say what it will copy and stay out of the way when
   // there is nothing to copy. Shifted from this night's server window by the same day the copy itself uses.
@@ -301,7 +342,7 @@ export function PlannerPage() {
         : Promise.resolve([]);
     },
   });
-  const prevNightCount = prevNightQuery.data?.length ?? 0;
+  const prevNightCount = forPlanTelescope(prevNightQuery.data ?? []).length;
 
   const visibleSkyMap: VisibleSkyMap | null =
     currentSite?.visibleSkyMap?.length === SKY_MAP_CELLS ? currentSite.visibleSkyMap : null;
@@ -361,7 +402,7 @@ export function PlannerPage() {
 
   const nights: StripNight[] = useMemo(() => {
     const plannedByNight = new Map<string, number>();
-    for (const s of stripSessionsQuery.data ?? []) {
+    for (const s of forPlanTelescope(stripSessionsQuery.data ?? [])) {
       const key = plannerDateKeyForInstant(new Date(s.startTime), observerTimezone);
       plannedByNight.set(key, (plannedByNight.get(key) ?? 0) + 1);
     }
@@ -400,11 +441,11 @@ export function PlannerPage() {
       });
     }
     return out;
-  }, [stripStart, stripNightCount, observerLat, observerLon, forecastHourly, observerTimezone, settingsToday, stripSessionsQuery.data, t, windowPrefs]);
+  }, [stripStart, stripNightCount, observerLat, observerLon, forecastHourly, observerTimezone, settingsToday, stripSessionsQuery.data, t, windowPrefs, forPlanTelescope]);
 
   // ── Mutations ──────────────────────────────────────────────────────────
   const createMut = useMutation({
-    mutationFn: createPlannedSession,
+    mutationFn: (vars: PlannedSessionCreate) => createBlock(vars),
     // Optimistically add the block so it appears on the timeline immediately,
     // even while catalog thumbnails are still loading. Those image requests can
     // saturate the browser's per-host connection pool, which otherwise delays
@@ -424,6 +465,7 @@ export function PlannerPage() {
         startTime: vars.startTime,
         endTime: vars.endTime,
         notes: vars.notes ?? '',
+        telescopeId: vars.telescopeId ?? planTelescopeRef.current,
         framingSetup: null,
         createdAt: now,
         updatedAt: now,
@@ -523,10 +565,9 @@ export function PlannerPage() {
   const [autoPlanRange, setAutoPlanRange] = useState<{ start: Date; end: Date; clearFirst: boolean } | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
   const [dwarfExportOpen, setDwarfExportOpen] = useState(false);
-  const { isAdmin } = useAuth();
+  const [dwarfScheduleOpen, setDwarfScheduleOpen] = useState(false);
   // Every telescope profile, for the block's telescope; and the ones that take
   // an on-device shooting schedule (DWARF), for the send button.
-  const telescopesQuery = useQuery({ queryKey: ['telescopes'], queryFn: listTelescopes });
   const blockTelescopes = useMemo(
     () => (telescopesQuery.data ?? []).filter(p => !p.archivedAt).map(p => ({ id: p.id, name: p.name })),
     [telescopesQuery.data],
@@ -732,13 +773,15 @@ export function PlannerPage() {
         from: new Date(windowStart.getTime() - DAY_MS).toISOString(),
         to: new Date(windowEnd.getTime() - DAY_MS).toISOString(),
       });
-      if (prevSessions.length === 0) return;
+      // Only this telescope's plan is copied.
+      const prevOwn = forPlanTelescopeRef.current(prevSessions);
+      if (prevOwn.length === 0) return;
       await Promise.all(
-        prevSessions.map(s => {
+        prevOwn.map(s => {
           const newStart = clampTime(new Date(new Date(s.startTime).getTime() + DAY_MS), windowStart, windowEnd);
           const newEnd = clampTime(new Date(new Date(s.endTime).getTime() + DAY_MS), windowStart, windowEnd);
           if (minutesBetween(newStart, newEnd) < MIN_BLOCK_MINUTES) return Promise.resolve();
-          return createPlannedSession({
+          return createBlock({
             objectId: s.objectId,
             objectName: s.objectName,
             ra: s.ra,
@@ -747,7 +790,7 @@ export function PlannerPage() {
             endTime: newEnd.toISOString(),
             filterBand: s.filterBand ?? null,
             filter: s.filter ?? null,
-            telescopeId: s.telescopeId ?? null,
+            telescopeId: planTelescopeRef.current,
           });
         }),
       );
@@ -760,7 +803,7 @@ export function PlannerPage() {
     } finally {
       setCopyingPrevNight(false);
     }
-  }, [observerLat, observerLon, timelineStartIso, timelineEndIso, queryClient, t]);
+  }, [observerLat, observerLon, timelineStartIso, timelineEndIso, queryClient, t, createBlock]);
 
   // Moon-proximity + sky-visibility verdicts for placed blocks. Computed
   // server-side (POST /planner/verdict, see server/lib/autoPlan.ts's sibling
@@ -1057,7 +1100,7 @@ export function PlannerPage() {
         const start = clampTime(snapToGrid(slot.start), tStart, tEnd);
         const end = clampTime(new Date(start.getTime() + DEFAULT_BLOCK_MINUTES * 60_000), tStart, tEnd);
         if (minutesBetween(start, end) < MIN_BLOCK_MINUTES) continue;
-        await createPlannedSession({
+        await createBlock({
           objectId: target.id,
           objectName: target.name,
           ra: target.ra,
@@ -1071,7 +1114,7 @@ export function PlannerPage() {
     } finally {
       setAddingAllWishlist(false);
     }
-  }, [observerLat, observerLon, timelineStartIso, timelineEndIso, darkStartIso, darkEndIso, sessions, planner?.targets, planner?.moonIllumination, queryClient]);
+  }, [observerLat, observerLon, timelineStartIso, timelineEndIso, darkStartIso, darkEndIso, sessions, planner?.targets, planner?.moonIllumination, queryClient, createBlock]);
 
   /** Fill an empty stretch by running the auto-planner over just that window. */
   const handleFillGap = useCallback((gap: NightGap) => {
@@ -1093,7 +1136,7 @@ export function PlannerPage() {
         // this exact date range was never populated because the user arrived
         // via a different range), and a stale read leaves old blocks in place
         // for the new plan to stack on top of.
-        const current = await listPlannedSessions({ from: timelineStartIso, to: timelineEndIso });
+        const current = forPlanTelescopeRef.current(await listPlannedSessions({ from: timelineStartIso, to: timelineEndIso }));
         await Promise.all(current.filter(s => s.id > 0).map(s => deletePlannedSession(s.id)));
       }
       for (const b of blocks) {
@@ -1107,7 +1150,7 @@ export function PlannerPage() {
             minSeparation: b.moonSeparation,
             illumination: nightMoonIllumination ?? 0,
           });
-        await createPlannedSession({
+        await createBlock({
           objectId: b.target.id,
           objectName: b.target.name,
           ra: b.target.ra,
@@ -1120,7 +1163,7 @@ export function PlannerPage() {
       }
       await queryClient.invalidateQueries({ queryKey: ['planned-sessions'] });
     },
-    [queryClient, timelineStartIso, timelineEndIso, integrationProgressFor, nightMoonIllumination],
+    [queryClient, timelineStartIso, timelineEndIso, integrationProgressFor, nightMoonIllumination, createBlock],
   );
 
   const stepDate = useCallback((days: number) => {
@@ -1269,15 +1312,11 @@ export function PlannerPage() {
   );
 
   const canShareNight = sessions.length > 0 && hasWindow;
-  // The send button names the telescope the night's blocks are assigned to.
-  // Only DWARF profiles take a schedule; with none, there is no button.
-  const scheduleTelescopes = dwarfTelescopesQuery.data ?? [];
-  const nightScheduleTelescopes = scheduleTelescopes.filter(tel => sessions.some(s => s.telescopeId === tel.id));
-  const hasUnassignedBlocks = sessions.some(s => !s.telescopeId);
-  const canSendNight = canShareNight && (nightScheduleTelescopes.length > 0 || hasUnassignedBlocks);
-  const sendTarget = nightScheduleTelescopes.length === 1
-    ? nightScheduleTelescopes[0]
-    : nightScheduleTelescopes.length === 0 && scheduleTelescopes.length === 1 ? scheduleTelescopes[0] : null;
+  // Sending goes to the plan's telescope, and only a known model already
+  // tested with a real one (fieldTested: the DWARF 3) can receive it.
+  const planTelescope = planTelescopes.find(p => p.id === planTelescopeId) ?? null;
+  const planScheduleTelescope = (dwarfTelescopesQuery.data ?? []).find(tel => tel.id === planTelescopeId) ?? null;
+  const telescopeCanReceive = Boolean(planScheduleTelescope?.fieldTested);
   const scheduleActions = (
     <>
       {prevNightCount > 0 && (
@@ -1302,23 +1341,38 @@ export function PlannerPage() {
       >
         <Share2 className="h-3.5 w-3.5" />
       </button>
-      {isAdmin && scheduleTelescopes.length > 0 && (
-        <button
-          type="button"
-          onClick={() => setDwarfExportOpen(true)}
-          disabled={!canSendNight}
-          aria-label={sendTarget ? t('plannerActions.sendToTelescope', { name: sendTarget.name }) : t('plannerActions.sendToTelescopeAny')}
-          title={!canShareNight
-            ? t('plannerActions.nothingToShare')
-            : !canSendNight
-              ? t('plannerActions.noScheduleBlocks')
-              : sendTarget
-                ? t('plannerActions.sendToTelescopeTitle', { name: sendTarget.name })
-                : t('plannerActions.sendToTelescopeAnyTitle')}
-          className="inline-flex h-6 w-6 items-center justify-center rounded-md text-white/60 transition hover:bg-white/10 hover:text-white disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-white/60"
-        >
-          <Telescope className="h-3.5 w-3.5" />
-        </button>
+      {isAdmin && planTelescope && (
+        <>
+          {/* ^ sends the night's blocks to the telescope; v shows what it has stored. */}
+          <button
+            type="button"
+            onClick={() => setDwarfExportOpen(true)}
+            disabled={!canShareNight || !telescopeCanReceive}
+            aria-label={t('plannerActions.sendToTelescope')}
+            title={!telescopeCanReceive
+              ? t('plannerActions.sendNotSupported', { name: planTelescope.name })
+              : !canShareNight
+                ? t('plannerActions.nothingToSend')
+                : t('plannerActions.sendToTelescope')}
+            className="inline-flex h-6 items-center justify-center rounded-md px-1 text-white/60 transition hover:bg-white/10 hover:text-white disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-white/60"
+          >
+            <Telescope className="h-3.5 w-3.5" />
+            <ChevronUp className="-ml-0.5 h-3 w-3" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setDwarfScheduleOpen(true)}
+            disabled={!telescopeCanReceive}
+            aria-label={t('plannerActions.viewTelescopeSchedule')}
+            title={!telescopeCanReceive
+              ? t('plannerActions.sendNotSupported', { name: planTelescope.name })
+              : t('plannerActions.viewTelescopeSchedule')}
+            className="inline-flex h-6 items-center justify-center rounded-md px-1 text-white/60 transition hover:bg-white/10 hover:text-white disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-white/60"
+          >
+            <Telescope className="h-3.5 w-3.5" />
+            <ChevronDown className="-ml-0.5 h-3 w-3" />
+          </button>
+        </>
       )}
     </>
   );
@@ -1422,7 +1476,16 @@ export function PlannerPage() {
             isPending={createMut.isPending || updateMut.isPending || deleteMut.isPending}
           />
         }
-        siteControl={observerLat != null && observerLon != null && (
+        siteControl={<>
+          {planTelescopes.length > 1 && (
+            <PlanTelescopePicker
+              isDark={isDark}
+              telescopes={planTelescopes}
+              currentId={planTelescopeId}
+              onSelect={pickPlanTelescope}
+            />
+          )}
+          {observerLat != null && observerLon != null && (
           <SitePicker
             isDark={isDark}
             accentText={accentText}
@@ -1432,7 +1495,8 @@ export function PlannerPage() {
             onSelect={(id) => setActiveSiteMut.mutate(id)}
             isSwitching={setActiveSiteMut.isPending}
           />
-        )}
+          )}
+        </>}
       />
       </TourAnchor>
 
@@ -1549,8 +1613,17 @@ export function PlannerPage() {
         />
       )}
 
-      {dwarfExportOpen && (
+      {dwarfScheduleOpen && planTelescopeId && (
+        <DwarfDeviceScheduleModal
+          telescopeId={planTelescopeId}
+          timeZone={observerTimezone || Intl.DateTimeFormat().resolvedOptions().timeZone}
+          onClose={() => setDwarfScheduleOpen(false)}
+          onLoaded={night => { setDwarfScheduleOpen(false); pickDate(dateFromKey(night)); }}
+        />
+      )}
+      {dwarfExportOpen && planTelescopeId && (
         <DwarfExportModal
+          telescopeId={planTelescopeId ?? ''}
           sessions={sessions}
           night={selectedDateKey}
           timeZone={observerTimezone || Intl.DateTimeFormat().resolvedOptions().timeZone}
